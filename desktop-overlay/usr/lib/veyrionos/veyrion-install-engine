@@ -1,0 +1,157 @@
+#!/bin/sh
+# VeyrionOS installer engine (runs as root via doas from the installer UI).
+# Modes: erase (new GPT: ESP + root) | dual (new partitions in free space,
+# existing partitions untouched). Optional LUKS2 root encryption.
+# Safety: refuses the live-medium disk and non-disk targets.
+set -eu
+DISK=""; MODE=""; USERNAME="ahmed"; PWFILE=""; ENCRYPT=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --disk) DISK=$2; shift 2;;
+    --mode) MODE=$2; shift 2;;
+    --user) USERNAME=$2; shift 2;;
+    --password-file) PWFILE=$2; shift 2;;
+    --encrypt) ENCRYPT=$2; shift 2;;
+    *) echo "unknown arg $1"; exit 2;;
+  esac
+done
+[ "$(id -u)" = 0 ] || { echo "ERROR: must run as root"; exit 1; }
+[ -b "$DISK" ] || { echo "ERROR: $DISK is not a block device"; exit 1; }
+case "$DISK" in /dev/sr*) echo "ERROR: refusing optical/live medium"; exit 1;; esac
+# Refuse the disk that holds the live system image
+LIVE_SRC=$(awk '$2=="/media"{print $1}' /proc/mounts | head -1)
+case "$LIVE_SRC" in "$DISK"*) echo "ERROR: refusing live-medium disk $DISK"; exit 1;; esac
+[ -f /media/veyrionos/rootfs.squashfs ] || { echo "ERROR: live image not found"; exit 1; }
+PW=$(cat "$PWFILE" 2>/dev/null || echo veyrion)
+part() { case "$DISK" in *nvme*|*mmcblk*) echo "${DISK}p$1";; *) echo "${DISK}$1";; esac; }
+log() { echo "[installer] $*"; }
+
+if [ "$MODE" = erase ]; then
+  log "Erasing $DISK and creating partitions"
+  wipefs -a "$DISK" >/dev/null
+  sfdisk "$DISK" >/dev/null <<EOF
+label: gpt
+,1M,21686148-6449-6E6F-744E-656564454649
+,512M,U
+,,L
+EOF
+  ESP=$(part 2); ROOTP=$(part 3)
+else
+  # Dual boot: use the largest free region; never touch existing partitions.
+  log "Finding free space on $DISK (existing systems untouched)"
+  FREE=$(sfdisk -F "$DISK" 2>/dev/null | awk 'NR>1 && $3 ~ /^[0-9]+$/ {print $1, $3}' | sort -k2 -n | tail -1)
+  [ -n "$FREE" ] || { echo "ERROR: no free space found. Shrink Windows first, then retry."; exit 1; }
+  START=$(echo "$FREE" | cut -d' ' -f1); SECTORS=$(echo "$FREE" | cut -d' ' -f2)
+  # need at least ~8 GiB (512M ESP + root)
+  [ "$SECTORS" -gt 16777216 ] || { echo "ERROR: free space too small (need 8 GB+)"; exit 1; }
+  NEXT=$(sfdisk -l "$DISK" | grep -c "^$DISK" || true)
+  # append two partitions in the free region
+  ESP_START=$START
+  ROOT_START=$((START + 1048576))
+  ROOT_SECTORS=$((SECTORS - 1048576))
+  {
+    echo "start=$ESP_START, size=1048576, type=U"
+    echo "start=$ROOT_START, size=$ROOT_SECTORS, type=L"
+  } | sfdisk --append "$DISK" >/dev/null
+  ESP=$(part $((NEXT + 1))); ROOTP=$(part $((NEXT + 2)))
+  log "New partitions: ESP=$ESP root=$ROOTP"
+fi
+# wait for partition devices
+for i in 1 2 3 4 5; do [ -b "$ROOTP" ] && break; sleep 1; done
+[ -b "$ESP" ] && [ -b "$ROOTP" ] || { echo "ERROR: partitions did not appear"; exit 1; }
+
+log "Formatting boot partition"
+mkfs.vfat -F 32 -n VEYRIONESP "$ESP" >/dev/null
+ROOTDEV=$ROOTP; LUKS_UUID=""
+if [ "$ENCRYPT" = 1 ]; then
+  log "Encrypting system partition (LUKS2)"
+  printf '%s' "$PW" | cryptsetup luksFormat --type luks2 --batch-mode "$ROOTP" -
+  printf '%s' "$PW" | cryptsetup open "$ROOTP" veyrion-root -
+  ROOTDEV=/dev/mapper/veyrion-root
+  LUKS_UUID=$(blkid -s UUID -o value "$ROOTP")
+fi
+log "Formatting system partition"
+mkfs.ext4 -F -q -L VEYRIONOS "$ROOTDEV"
+ROOT_UUID=$(blkid -s UUID -o value "$ROOTDEV")
+ESP_UUID=$(blkid -s UUID -o value "$ESP")
+
+T=/mnt/veyrion-target; mkdir -p "$T"
+mount "$ROOTDEV" "$T"
+log "Copying VeyrionOS system (this takes a few minutes)"
+rsync -aH --exclude=/proc/ --exclude=/sys/ --exclude=/dev/ --exclude=/run/ \
+  --exclude=/tmp/ --exclude=/media/ --exclude=/mnt/ \
+  --exclude='/home/*/.cache/' / "$T/"
+mkdir -p "$T/boot" "$T/boot/efi"
+cp /media/boot/vmlinuz "$T/boot/vmlinuz"
+cp /media/boot/initrd.img "$T/boot/initrd.img"
+mount "$ESP" "$T/boot/efi"
+
+# fstab + identity
+cat > "$T/etc/fstab" <<EOF
+UUID=$ROOT_UUID / ext4 defaults 0 1
+UUID=$ESP_UUID /boot/efi vfat defaults 0 2
+EOF
+echo veyrionos > "$T/etc/hostname"
+printf 'nameserver 1.1.1.1\n' > "$T/etc/resolv.conf"
+rm -f "$T/etc/hosts"; printf '127.0.0.1 localhost veyrionos\n' > "$T/etc/hosts"
+
+# user account inside target
+log "Creating user $USERNAME"
+chroot "$T" /bin/sh -c "
+  addgroup -S seat 2>/dev/null; addgroup -S render 2>/dev/null
+  adduser -D -h /home/$USERNAME -s /bin/sh $USERNAME 2>/dev/null || true
+  for g in seat video audio input render wheel; do addgroup $USERNAME \$g 2>/dev/null; done
+  mkdir -p /home/$USERNAME/Desktop /home/$USERNAME/Documents /home/$USERNAME/Downloads /home/$USERNAME/Pictures
+  chown -R $USERNAME:$USERNAME /home/$USERNAME
+  printf 'permit persist $USERNAME\n' > /etc/doas.conf; chmod 600 /etc/doas.conf
+  ln -sf /usr/lib/veyrionos/init /sbin/init
+"
+printf '%s:%s\n' "$USERNAME" "$PW" | chroot "$T" chpasswd
+# session user follows the installed account
+sed -i "s|su ahmed|su $USERNAME|g; s|/home/ahmed|/home/$USERNAME|g; s|chown ahmed:ahmed|chown $USERNAME:$USERNAME|g" \
+  "$T/usr/lib/veyrionos/init" "$T/usr/lib/veyrionos/session" 2>/dev/null || true
+
+# GRUB: EFI (removable path, works without NVRAM) + BIOS where possible
+log "Installing bootloader"
+ROOT_ARG="veyrion.root=UUID=$ROOT_UUID"
+[ -n "$LUKS_UUID" ] && ROOT_ARG="veyrion.luks=UUID=$LUKS_UUID $ROOT_ARG"
+if [ "$ENCRYPT" = 1 ]; then
+  # Kernel/initrd/GRUB live on the unencrypted ESP; root stays LUKS2.
+  cp "$T/boot/vmlinuz" "$T/boot/initrd.img" "$T/boot/efi/"
+  BOOTDIR="$T/boot/efi/boot"; KPATH=/vmlinuz; IPATH=/initrd.img; SUUID=$ESP_UUID
+else
+  BOOTDIR="$T/boot"; KPATH=/boot/vmlinuz; IPATH=/boot/initrd.img; SUUID=$ROOT_UUID
+fi
+mkdir -p "$BOOTDIR/grub"
+cat > "$BOOTDIR/grub/grub.cfg" <<EOF
+set timeout=5
+set default=0
+insmod part_gpt
+insmod ext2
+insmod fat
+search --no-floppy --fs-uuid --set=root $SUUID
+menuentry "VeyrionOS" {
+    linux $KPATH console=tty0 quiet $ROOT_ARG
+    initrd $IPATH
+}
+menuentry "VeyrionOS Recovery" {
+    linux $KPATH console=tty0 veyrion.recovery $ROOT_ARG
+    initrd $IPATH
+}
+menuentry "VeyrionOS Rescue terminal" {
+    linux $KPATH console=ttyS0,115200 console=tty0 veyrion.rescue $ROOT_ARG
+    initrd $IPATH
+}
+EOF
+grub-install --target=x86_64-efi --efi-directory="$T/boot/efi" \
+  --boot-directory="$BOOTDIR" --removable --no-nvram \
+  && log "EFI bootloader installed" || log "WARN: EFI bootloader failed"
+if [ "$MODE" = erase ] && [ "$ENCRYPT" != 1 ]; then
+  grub-install --target=i386-pc --boot-directory="$BOOTDIR" "$DISK" \
+    && log "BIOS bootloader installed" || log "WARN: BIOS bootloader failed (EFI still works)"
+fi
+sync
+umount "$T/boot/efi" "$T"
+[ "$ENCRYPT" = 1 ] && cryptsetup close veyrion-root
+rm -f "$PWFILE"
+log "DONE: VeyrionOS installed on $DISK (mode=$MODE encrypt=$ENCRYPT root=$ROOT_UUID)"

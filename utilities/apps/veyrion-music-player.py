@@ -122,7 +122,7 @@ def run_app(app_id, title_en, title_ar, build_ui, width=520, height=560):
             box.append(heading)
             build_ui(Gtk, win, box)
             win.set_child(box); win.present()
-    return App(application_id=app_id).run(sys.argv)
+    return App(application_id=app_id).run([sys.argv[0]])
 def copy_text(text):
     import gi; gi.require_version('Gtk', '4.0')
     from gi.repository import Gdk
@@ -135,7 +135,7 @@ def copy_text(text):
 def build_ui(Gtk, win, box):
     from gi.repository import Gio, GLib
     playlist=[Playlist([])]; stream=[None]; playing=[False]
-    path=Gtk.Entry(placeholder_text=tr('Music file or folder path','مسار ملف موسيقى أو مجلد'))
+    path=Gtk.Entry(text=os.environ.get('VEYRION_OPEN_PATH',''), placeholder_text=tr('Music file or folder path','مسار ملف موسيقى أو مجلد'))
     cover=Gtk.Picture(); cover.set_size_request(240,240); cover.set_can_shrink(True)
     status=Gtk.Label(label=tr('Open music to build a playlist.','افتح موسيقى لبناء قائمة تشغيل.'))
     view=Gtk.TextView(); view.set_editable(False)
@@ -190,6 +190,7 @@ def build_ui(Gtk, win, box):
     for label,handler in buttons:
         button=Gtk.Button(label=label); button.connect('clicked',handler); row.append(button)
     for widget in (path,cover,status,row,scroll): box.append(widget)
+    if path.get_text(): open_path()
 
 def main():
     if '--version' in sys.argv:

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Android Apps
+Name[ar]=تطبيقات أندرويد
+Exec=veyrion-android
+Icon=android
+Categories=System;

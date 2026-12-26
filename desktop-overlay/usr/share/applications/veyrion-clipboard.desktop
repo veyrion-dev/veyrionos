@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Clipboard History
+Name[ar]=سجل الحافظة
+Exec=veyrion-clipboard
+Icon=clipboard
+Categories=System;

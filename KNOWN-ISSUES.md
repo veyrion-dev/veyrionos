@@ -80,3 +80,24 @@
   available in labwc, so glass is simulated with translucency,
   gradients, borders and shadows. Not uploaded to GitHub (paused by
   Ahmed). E6540 real hardware still untested.
+
+## v0.3 (QEMU-verified, E6540 untested)
+- Installer proven in QEMU on virtual disks only: erase blank disk,
+  dual-boot beside a fake Windows partition (file verified intact),
+  LUKS2 encrypted erase + unlock + desktop boot. Dual mode needs
+  existing free space (8GB+); it does not shrink Windows/NTFS.
+- Encrypted installs boot via kernel/GRUB on the unencrypted ESP;
+  BIOS grub-install is skipped for encrypted installs (UEFI only).
+- Waydroid package + launcher shipped; `waydroid init` (~1GB image
+  download, LXC/binder) not run in QEMU (user-net DNS + TCG limits),
+  so no Android app is proven yet.
+- Snap keybinds (Super+arrows) configured in labwc; not visually
+  proven with keyboard input in QEMU yet.
+- Launchpad utilities are below the first row (scrollable grid).
+- Screenshot timing in automated tests lags one app; logs show
+  0 tracebacks and grim/rsync/clipboard actions verified in-guest.
+- Rust update/installer skeleton compiled+tested; real A/B delta
+  updates not enabled. Flatpak/Nix/Distrobox/Shared Layer still
+  design-only. Network package install in QEMU still unproven.
+- Real hardware (E6540 hybrid GPU/Wi-Fi/suspend) untested;
+  Secure Boot must stay off (unsigned ISO).

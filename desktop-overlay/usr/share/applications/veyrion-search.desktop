@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Indexed Search
+Name[ar]=البحث المفهرس
+Exec=veyrion-search
+Icon=search
+Categories=System;

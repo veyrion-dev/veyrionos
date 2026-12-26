@@ -1,0 +1,65 @@
+#!/bin/sh
+# VeyrionOS v0.3 initramfs: live squashfs, installed root (ext4/LUKS), recovery.
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /proc /sys /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /media /lower /upper /work /newroot
+CMDLINE=$(cat /proc/cmdline)
+echo "VeyrionOS 0.3 boot: $CMDLINE"
+if echo "$CMDLINE" | grep -q 'veyrion.rescue'; then
+  echo "Rescue shell (initramfs)."
+  exec sh
+fi
+# Installed system?
+ROOT_UUID=$(echo "$CMDLINE" | sed -n 's/.*veyrion\.root=UUID=\([^ ]*\).*/\1/p')
+LUKS_UUID=$(echo "$CMDLINE" | sed -n 's/.*veyrion\.luks=UUID=\([^ ]*\).*/\1/p')
+if [ -n "$ROOT_UUID" ]; then
+  ROOT_DEV=""; LUKS_DEV=""
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    ROOT_DEV=$(findfs "UUID=$ROOT_UUID" 2>/dev/null)
+    [ -n "$LUKS_UUID" ] && LUKS_DEV=$(findfs "UUID=$LUKS_UUID" 2>/dev/null)
+    [ -n "$ROOT_DEV" ] && break
+    [ -n "$LUKS_DEV" ] && break
+    sleep 1
+  done
+  if [ -n "$LUKS_UUID" ]; then
+    echo "Encrypted disk: enter your password to unlock VeyrionOS"
+    for m in dm-mod dm-bufio dm-crypt libaes aes_generic gf128mul xts ecb cbc authenc essiv sha256 sha512; do
+      f=$(find /lib/modules -name "$m.ko" 2>/dev/null | head -1)
+      [ -n "$f" ] && insmod "$f" 2>/dev/null
+    done
+    mkdir -p /run/cryptsetup; cryptsetup open "$LUKS_DEV" veyrion-root || { echo "Unlock failed"; exec sh; }
+  fi
+  if mount "$ROOT_DEV" /newroot 2>/dev/null || mount /dev/mapper/veyrion-root /newroot; then
+    echo "Booting installed VeyrionOS"
+    exec switch_root /newroot /sbin/init
+  fi
+  echo "ERROR: installed root not mountable"; exec sh
+fi
+# Live system from ISO/USB
+found=""
+for dev in /dev/sr0 /dev/sr1 /dev/vda /dev/vdb /dev/sda /dev/sdb /dev/sdc /dev/nvme0n1; do
+  [ -b "$dev" ] || continue
+  for part in "$dev" ${dev}1 ${dev}2 ${dev}p1 ${dev}p2; do
+    [ -b "$part" ] || continue
+    if mount -o ro "$part" /media 2>/dev/null; then
+      if [ -f /media/veyrionos/rootfs.squashfs ]; then found=$part; break 2; fi
+      umount /media
+    fi
+  done
+done
+if [ -z "$found" ]; then
+  echo "ERROR: veyrionos/rootfs.squashfs not found. Dropping to shell."
+  exec sh
+fi
+echo "Found system image on $found"
+mount -t squashfs -o ro /media/veyrionos/rootfs.squashfs /lower || { echo "squashfs mount failed"; exec sh; }
+mount -t tmpfs -o size=75% tmpfs /upper
+mkdir -p /upper/upper /upper/work
+mount -t overlay overlay -o lowerdir=/lower,upperdir=/upper/upper,workdir=/upper/work /newroot || { echo "overlay mount failed"; exec sh; }
+mkdir -p /newroot/media
+mount --move /media /newroot/media 2>/dev/null
+exec switch_root /newroot /sbin/init
+echo "switch_root failed"; exec sh

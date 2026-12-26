@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Image Viewer
+Name[ar]=عارض الصور
+Comment=Veyrion Utilities
+Exec=veyrion-image-viewer
+Icon=veyrion-image-viewer
+Terminal=false
+Categories=AudioVideo;Utility;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/svg+xml;
+X-VeyrionOS-Utility=true

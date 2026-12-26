@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[ar]=مدير المهام
+Exec=veyrion-taskmanager
+Icon=taskmanager
+Categories=System;

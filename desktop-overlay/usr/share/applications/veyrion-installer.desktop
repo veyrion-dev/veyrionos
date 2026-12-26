@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install VeyrionOS
+Name[ar]=تثبيت VeyrionOS
+Exec=veyrion-installer
+Icon=installer
+Categories=System;

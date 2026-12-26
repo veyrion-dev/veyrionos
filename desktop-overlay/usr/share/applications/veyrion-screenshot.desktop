@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Screenshot & Recording
+Name[ar]=لقطات الشاشة والتسجيل
+Exec=veyrion-screenshot
+Icon=screenshot
+Categories=System;

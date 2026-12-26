@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Video Player
+Name[ar]=مشغل الفيديو
+Comment=Veyrion Utilities
+Exec=veyrion-video-player
+Icon=veyrion-video-player
+Terminal=false
+Categories=AudioVideo;Utility;
+MimeType=video/mp4;video/x-matroska;video/webm;
+X-VeyrionOS-Utility=true

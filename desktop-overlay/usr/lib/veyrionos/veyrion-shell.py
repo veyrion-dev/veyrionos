@@ -20,7 +20,7 @@ LANG = os.environ.get('VEYRION_LANG', 'en')
 RTL = LANG == 'ar'
 T = {
  'en': dict(files='Files', terminal='Terminal', settings='Settings', editor='Text Editor',
-   store='Veyrion Store', launchpad='Launchpad', search='Spotlight Search',
+   store='Veyrion Store', launchpad='Launchpad', installer='Install VeyrionOS', search='Spotlight Search',
    welcome='Welcome, Ahmed', control='Control Center', lock='Lock', dark='Dark Mode',
    light='Light Mode', volume='Volume', network='Network', about='About VeyrionOS',
    recents='Recents', documents='Documents', downloads='Downloads', desktop='Desktop',
@@ -28,7 +28,7 @@ T = {
    remove='Remove', search_apps='Search apps and files', password='Password', unlock='Unlock',
    appearance='Appearance', sound='Sound', users='Users', language='Language', general='General', privacy='Privacy & Security', clear_glass='Clear Glass', tinted_glass='Tinted Glass', preview='Preview', personal='Personal', connectivity='Connectivity', system='System'),
  'ar': dict(files='الملفات', terminal='الطرفية', settings='الإعدادات', editor='محرر النصوص',
-   store='متجر Veyrion', launchpad='التطبيقات', search='البحث',
+   store='متجر Veyrion', launchpad='التطبيقات', installer='تثبيت VeyrionOS', search='البحث',
    welcome='أهلًا أحمد', control='مركز التحكم', lock='قفل', dark='الوضع الليلي',
    light='الوضع النهاري', volume='الصوت', network='الشبكة', about='حول VeyrionOS',
    recents='الأخيرة', documents='المستندات', downloads='التنزيلات', desktop='سطح المكتب',
@@ -42,6 +42,7 @@ APPS = [
  ('files', 'files', 'veyrion-files'), ('launchpad', 'launchpad', None),
  ('terminal', 'terminal', 'foot'), ('editor', 'editor', 'veyrion-editor'),
  ('store', 'store', 'veyrion-store'), ('settings', 'settings', 'veyrion-settings'),
+ ('installer', 'installer', 'veyrion-installer'),
 ]
 
 CSS = b"""
@@ -301,15 +302,21 @@ class Shell(Gtk.Application):
                 b.set_child(vb)
                 b.connect('clicked', lambda _b, k=key, c=cmd: (self.pad.hide(), self.launch(_b, k, c)))
                 grid.append(b)
-            for name, cmd, _ic in desktop_apps():
-                if 'veyrion' in cmd or cmd.startswith('foot'): continue
+            core = {'veyrion-files','veyrion-settings','veyrion-editor','veyrion-store','veyrion-installer'}
+            for name, cmd, ic in sorted(desktop_apps()):
+                if cmd.split()[0] in core or cmd.startswith('foot') or name in ('Waydroid','Xwayland') or 'waydroid' in cmd: continue
                 b = Gtk.Button(); b.add_css_class('appbtn')
                 vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-                vb.append(icon('veyrion', 64)); vb.append(Gtk.Label(label=name))
+                icfile = f'{SHARE}/icons/{ic}.svg'
+                vb.append(icon(ic if os.path.isfile(icfile) else 'veyrion', 64))
+                lbl = Gtk.Label(label=name); lbl.set_max_width_chars(16)
+                lbl.set_ellipsize(Pango.EllipsizeMode.END); vb.append(lbl)
                 b.set_child(vb)
                 b.connect('clicked', lambda _b, c=cmd: (self.pad.hide(), spawn(c.split('%')[0].strip())))
                 grid.append(b)
-            box.append(grid); w.set_child(box); self.pad = w
+            sc = Gtk.ScrolledWindow(); sc.set_child(grid)
+            sc.set_size_request(780, 520); box.append(sc)
+            w.set_child(box); self.pad = w
         self.pad.present()
     def toggle_control(self):
         if self.ctrl and self.ctrl.is_visible():
@@ -408,7 +415,12 @@ class Files(AppWin):
             if name.startswith('.'): continue
             full = os.path.join(path, name)
             b = Gtk.Button(); vb = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            vb.append(icon('files' if os.path.isdir(full) else 'editor', 48))
+            if full.lower().endswith(('.png','.jpg','.jpeg','.webp','.gif','.bmp')):
+                thumb = Gtk.Picture.new_for_filename(full)
+                thumb.set_size_request(72, 54); thumb.set_content_fit(Gtk.ContentFit.COVER)
+                vb.append(thumb)
+            else:
+                vb.append(icon('files' if os.path.isdir(full) else 'editor', 48))
             lbl = Gtk.Label(label=name); lbl.set_max_width_chars(14)
             lbl.set_ellipsize(Pango.EllipsizeMode.END); vb.append(lbl)
             b.set_child(vb)
@@ -451,7 +463,7 @@ class Settings(AppWin):
         # About
         pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         pg.set_margin_top(20); pg.set_margin_start(20)
-        pg.append(icon('veyrion', 96)); pg.append(Gtk.Label(label='VeyrionOS 0.2.1'))
+        pg.append(icon('veyrion', 96)); pg.append(Gtk.Label(label='VeyrionOS 0.3'))
         try: rel = open('/etc/os-release').read()
         except Exception: rel = ''
         pg.append(Gtk.Label(label=rel)); pages[tr('about')] = pg

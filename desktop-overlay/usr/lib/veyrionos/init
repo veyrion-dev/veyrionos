@@ -1,6 +1,7 @@
 #!/bin/sh
 # VeyrionOS v0.2 init (PID 1 after switch_root from the live initramfs)
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+mkdir -p /proc /sys /dev /run /tmp
 mount -t proc proc /proc 2>/dev/null
 mount -t sysfs sys /sys 2>/dev/null
 mount -t devtmpfs dev /dev 2>/dev/null
@@ -8,12 +9,12 @@ mkdir -p /dev/pts /dev/shm /run /run/user/1000 /tmp
 mount -t devpts devpts /dev/pts 2>/dev/null
 mount -t tmpfs tmpfs /dev/shm 2>/dev/null
 mount -t tmpfs tmpfs /run 2>/dev/null
-mkdir -p /run/user/1000 /run/dbus
+mkdir -p /run/user/1000 /run/dbus; chmod 1777 /tmp
 chown ahmed:ahmed /run/user/1000; chmod 700 /run/user/1000
 chmod 666 /dev/ttyS0 2>/dev/null
 echo "0 2147483647" > /proc/sys/net/ipv4/ping_group_range 2>/dev/null
 hostname -F /etc/hostname 2>/dev/null || hostname veyrionos
-echo "VeyrionOS 0.2 starting desktop..."
+echo "VeyrionOS 0.3 starting desktop..."
 # Device manager + drivers (firmware is in /lib/firmware)
 udevd --daemon 2>/dev/null || /sbin/udevd --daemon 2>/dev/null
 udevadm trigger --action=add 2>/dev/null
@@ -41,6 +42,36 @@ setsid sh -c 'exec getty -n -l /bin/sh 38400 tty2' &
 if grep -q 'veyrion.rescue' /proc/cmdline; then
   echo "Rescue mode: root shell on tty1 (desktop not started)"
   exec sh -c 'exec getty -n -l /bin/sh 38400 tty1'
+fi
+# Fake-Windows disk creation for dual-boot test (QEMU only)
+if grep -q 'veyrion.makewindows' /proc/cmdline; then
+  wipefs -a /dev/vda >/dev/null 2>&1
+  sfdisk /dev/vda >/dev/null <<EOF2
+label: gpt
+,512M,U
+,4G,EBD0A0A2-B9E5-4433-87C0-68B6B72699C7
+EOF2
+  sleep 2; mkfs.vfat -F 32 -n SYSTEM /dev/vda1 >/dev/null
+  mkfs.vfat -F 32 -n WINDOWS /dev/vda2 >/dev/null
+  mkdir -p /mnt/win; mount /dev/vda2 /mnt/win
+  echo "windows-data-do-not-touch" > /mnt/win/important.txt; sync; umount /mnt/win
+  echo "MAKEWINDOWS done" >/dev/ttyS0; lsblk -f >/dev/ttyS0 2>&1; poweroff -f
+fi
+if grep -q 'veyrion.verifydual' /proc/cmdline; then
+  mkdir -p /mnt/win; mount -o ro /dev/vda2 /mnt/win && cat /mnt/win/important.txt >/dev/ttyS0
+  lsblk -f >/dev/ttyS0 2>&1; echo "VERIFYDUAL done" >/dev/ttyS0; poweroff -f
+fi
+# Installer automated test (QEMU only): veyrion.installtest=erase|dual|erase-enc
+if grep -q 'veyrion.installtest=' /proc/cmdline; then
+  MODE=$(sed -n 's/.*veyrion\.installtest=\([^ ]*\).*/\1/p' /proc/cmdline)
+  ENC=0; [ "$MODE" = "erase-enc" ] && { MODE=erase; ENC=1; }
+  printf 'veyrion' > /tmp/.install-pw; chmod 600 /tmp/.install-pw
+  echo "INSTALLTEST start mode=$MODE enc=$ENC" >/dev/ttyS0
+  /usr/lib/veyrionos/veyrion-install-engine --disk /dev/vda --mode "$MODE" \
+    --user ahmed --password-file /tmp/.install-pw --encrypt $ENC >/dev/ttyS0 2>&1
+  echo "INSTALLTEST rc=$?" >/dev/ttyS0
+  lsblk -f >/dev/ttyS0 2>&1
+  sync; poweroff -f
 fi
 # Desktop session as ahmed on tty1; respawn if it exits
 while true; do

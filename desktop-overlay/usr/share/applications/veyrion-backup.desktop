@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Backup
+Name[ar]=النسخ الاحتياطي
+Exec=veyrion-backup
+Icon=backup
+Categories=System;

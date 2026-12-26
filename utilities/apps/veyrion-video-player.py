@@ -74,7 +74,7 @@ def run_app(app_id, title_en, title_ar, build_ui, width=520, height=560):
             box.append(heading)
             build_ui(Gtk, win, box)
             win.set_child(box); win.present()
-    return App(application_id=app_id).run(sys.argv)
+    return App(application_id=app_id).run([sys.argv[0]])
 def copy_text(text):
     import gi; gi.require_version('Gtk', '4.0')
     from gi.repository import Gdk
@@ -87,7 +87,7 @@ def copy_text(text):
 def build_ui(Gtk, win, box):
     from gi.repository import Gio, GLib
     state=PlaybackState(); stream=[None]
-    path=Gtk.Entry(placeholder_text=tr('Video file path','مسار ملف الفيديو'))
+    path=Gtk.Entry(text=os.environ.get('VEYRION_OPEN_PATH',''), placeholder_text=tr('Video file path','مسار ملف الفيديو'))
     video=Gtk.Video(); video.set_vexpand(True); video.set_autoplay(False)
     status=Gtk.Label(label=tr('Open a video file.','افتح ملف فيديو.'))
     subtitle_status=Gtk.Label(label='')
@@ -126,6 +126,7 @@ def build_ui(Gtk, win, box):
     full=Gtk.Button(label=tr('Fullscreen','ملء الشاشة')); full.connect('clicked',lambda *_:win.fullscreen())
     for button in (open_button,play,full): row.append(button)
     for widget in (path,video,progress,row,Gtk.Label(label=tr('Volume','الصوت')),volume,status,subtitle_status): box.append(widget)
+    if path.get_text(): open_video()
 
 def main():
     if '--version' in sys.argv:

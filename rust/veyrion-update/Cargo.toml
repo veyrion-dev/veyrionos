@@ -1,0 +1,6 @@
+[package]
+name = "veyrion-update"
+version = "0.3.0"
+edition = "2021"
+description = "VeyrionOS signed A/B delta update engine (skeleton)"
+[dependencies]

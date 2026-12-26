@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Color Picker
+Name[ar]=منتقي الألوان
+Comment=Veyrion Utilities
+Exec=veyrion-color-picker
+Icon=veyrion-color-picker
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

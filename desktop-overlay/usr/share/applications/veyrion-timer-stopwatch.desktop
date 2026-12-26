@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Timer & Stopwatch
+Name[ar]=المؤقت وساعة الإيقاف
+Comment=Veyrion Utilities
+Exec=veyrion-timer-stopwatch
+Icon=veyrion-timer-stopwatch
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

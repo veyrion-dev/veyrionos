@@ -16,8 +16,14 @@
     <keybind key="W-Return"><action name="Execute" command="foot"/></keybind>
     <keybind key="W-e"><action name="Execute" command="veyrion-files"/></keybind>
     <keybind key="W-l"><action name="Execute" command="veyrion-lock"/></keybind>
-    <keybind key="Print"><action name="Execute" command="sh -c 'grim ~/Pictures/screenshot-$(date +%s).png'"/></keybind>
+    <keybind key="Print"><action name="Execute" command="veyrion-screenshot"/></keybind>
     <keybind key="A-Tab"><action name="NextWindow"/></keybind>
+    <keybind key="W-Left"><action name="ToggleSnapToEdge" direction="left"/></keybind>
+    <keybind key="W-Right"><action name="ToggleSnapToEdge" direction="right"/></keybind>
+    <keybind key="W-Up"><action name="ToggleMaximize"/></keybind>
+    <keybind key="W-Down"><action name="UnSnap"/></keybind>
+    <keybind key="W-t"><action name="Execute" command="veyrion-taskmanager"/></keybind>
+    <keybind key="W-v"><action name="Execute" command="veyrion-clipboard"/></keybind>
   </keyboard>
   <mouse>
     <default/>

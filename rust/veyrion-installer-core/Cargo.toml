@@ -1,0 +1,6 @@
+[package]
+name = "veyrion-installer-core"
+version = "0.3.0"
+edition = "2021"
+description = "VeyrionOS installer partitioning core (skeleton)"
+[dependencies]

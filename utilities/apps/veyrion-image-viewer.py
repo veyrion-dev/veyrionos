@@ -71,7 +71,7 @@ def run_app(app_id, title_en, title_ar, build_ui, width=520, height=560):
             box.append(heading)
             build_ui(Gtk, win, box)
             win.set_child(box); win.present()
-    return App(application_id=app_id).run(sys.argv)
+    return App(application_id=app_id).run([sys.argv[0]])
 def copy_text(text):
     import gi; gi.require_version('Gtk', '4.0')
     from gi.repository import Gdk
@@ -89,7 +89,7 @@ def build_ui(Gtk, win, box):
     except Exception:
         GdkPixbuf = None
     gallery = [ImageGallery([])]; slideshow = [None]
-    path = Gtk.Entry(placeholder_text=tr('Image or folder path','مسار صورة أو مجلد'))
+    path = Gtk.Entry(text=os.environ.get('VEYRION_OPEN_PATH',''), placeholder_text=tr('Image or folder path','مسار صورة أو مجلد'))
     picture = Gtk.Picture(); picture.set_vexpand(True); picture.set_can_shrink(True)
     status = Gtk.Label(label=tr('Open an image or folder.','افتح صورة أو مجلدًا.'))
     def show():
@@ -133,6 +133,7 @@ def build_ui(Gtk, win, box):
     slide=Gtk.Button(label=tr('Slideshow','عرض شرائح')); slide.connect('clicked',toggle_slideshow); row.append(slide)
     scroll=Gtk.ScrolledWindow(); scroll.set_child(picture); scroll.set_vexpand(True)
     for widget in (path,open_button,scroll,row,status): box.append(widget)
+    if path.get_text(): open_path()
 
 def main():
     if '--version' in sys.argv:

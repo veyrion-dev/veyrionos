@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Cleanup
+Name[ar]=تنظيف القرص
+Exec=veyrion-cleanup
+Icon=cleanup
+Categories=System;

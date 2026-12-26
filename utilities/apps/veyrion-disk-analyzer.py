@@ -64,7 +64,7 @@ def run_app(app_id, title_en, title_ar, build_ui, width=520, height=560):
             box.append(heading)
             build_ui(Gtk, win, box)
             win.set_child(box); win.present()
-    return App(application_id=app_id).run(sys.argv)
+    return App(application_id=app_id).run([sys.argv[0]])
 def copy_text(text):
     import gi; gi.require_version('Gtk', '4.0')
     from gi.repository import Gdk

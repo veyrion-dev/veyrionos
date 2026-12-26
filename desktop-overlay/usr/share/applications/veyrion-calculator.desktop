@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+Name[ar]=آلة حاسبة
+Comment=Veyrion Utilities
+Exec=veyrion-calculator
+Icon=veyrion-calculator
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

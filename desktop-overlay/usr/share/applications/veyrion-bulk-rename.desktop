@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Bulk Rename
+Name[ar]=إعادة تسمية جماعية
+Comment=Veyrion Utilities
+Exec=veyrion-bulk-rename
+Icon=veyrion-bulk-rename
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true
