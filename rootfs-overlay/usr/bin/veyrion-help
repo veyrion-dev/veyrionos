@@ -1,0 +1,18 @@
+#!/bin/sh
+cat <<'HELP'
+VeyrionOS 0.1 - quick help
+
+  veyrion        Show system information
+  veyrion-help   Show this help
+  ls, cd, cat    Browse files (BusyBox userland)
+  ip addr        Show network addresses (DHCP runs automatically)
+  ping HOST      Test network connectivity
+  top            Show running processes
+  dmesg          Show kernel messages
+  poweroff       Shut down the system
+  reboot         Restart the system
+
+This is a live initramfs system: files you create are lost on reboot.
+Root has no password in v0.1. There is no GUI, Wi-Fi, or package
+manager yet - see the project README for the roadmap.
+HELP

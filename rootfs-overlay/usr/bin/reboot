@@ -1,0 +1,6 @@
+#!/bin/sh
+echo "VeyrionOS: rebooting..."
+sync
+/bin/busybox reboot -f 2>/dev/null
+echo b > /proc/sysrq-trigger
+sleep 5

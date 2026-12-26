@@ -1,0 +1,62 @@
+#!/bin/sh
+# VeyrionOS init (PID 1) - written for VeyrionOS v0.1
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export HOME=/root
+export TERM=linux
+
+mount -t proc proc /proc 2>/dev/null
+mount -t sysfs sysfs /sys 2>/dev/null
+mount -t devtmpfs devtmpfs /dev 2>/dev/null || mdev -s 2>/dev/null
+mkdir -p /dev/pts /dev/shm /run /tmp
+mount -t devpts devpts /dev/pts 2>/dev/null
+mount -t tmpfs tmpfs /dev/shm 2>/dev/null
+mount -t tmpfs tmpfs /run 2>/dev/null
+
+hostname veyrionos 2>/dev/null
+echo 1 > /proc/sys/kernel/sysrq 2>/dev/null
+
+# Networking: bring interfaces up, DHCP in background (never blocks boot)
+ip link set lo up 2>/dev/null
+if ip link show eth0 >/dev/null 2>&1; then
+    ip link set eth0 up 2>/dev/null
+    ( udhcpc -i eth0 -s /usr/share/udhcpc/default.script -t 8 -T 2 -n -q >/dev/null 2>&1 ) &
+fi
+
+banner() {
+cat <<'BANNER'
+
+  ============================================
+       V E Y R I O N O S   0 . 1
+       A Linux distribution built from scratch
+  ============================================
+BANNER
+echo ""
+echo "  Kernel : $(uname -r)"
+echo "  Host   : $(hostname)"
+echo "  Welcome to VeyrionOS. Type 'veyrion-help' to get started."
+echo "  NOTE: live system, root has no password in v0.1."
+echo ""
+}
+
+clear 2>/dev/null
+banner
+
+# If the main console is the VGA display, also offer a shell on the
+# serial port (useful for QEMU/headless use) and mirror the banner.
+# Primary console is the last entry in /sys/class/tty/console/active.
+ACTIVE_CONSOLES=$(cat /sys/class/tty/console/active 2>/dev/null)
+PRIMARY_CONSOLE=$(echo "$ACTIVE_CONSOLES" | awk '{print $NF}')
+if [ "$PRIMARY_CONSOLE" != "ttyS0" ] && [ -c /dev/ttyS0 ]; then
+    banner > /dev/ttyS0 2>/dev/null
+    ( while true; do
+          getty -n -l /bin/sh 115200 ttyS0 vt100
+          sleep 1
+      done ) &
+fi
+
+while true; do
+    setsid cttyhack /bin/sh -l
+    echo ""
+    echo "Shell exited. Restarting shell in 1 second... (poweroff to shut down)"
+    sleep 1
+done

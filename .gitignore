@@ -1,0 +1,9 @@
+# Build artifacts - never commit binaries; ISO ships as a Release asset
+/build/
+/downloads/
+/out/
+*.iso
+*.img
+*.tar.xz
+*.tar.bz2
+__pycache__/

@@ -1,0 +1,6 @@
+#!/bin/sh
+echo "VeyrionOS: powering off..."
+sync
+/bin/busybox poweroff -f 2>/dev/null
+echo o > /proc/sysrq-trigger
+sleep 5

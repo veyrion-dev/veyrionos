@@ -1,0 +1,11 @@
+#!/bin/sh
+echo "=== VeyrionOS ==="
+grep PRETTY_NAME /etc/os-release | cut -d= -f2 | tr -d '"'
+echo "Kernel   : $(uname -s) $(uname -r) ($(uname -m))"
+echo "Hostname : $(hostname)"
+echo "Uptime   : $(cut -d. -f1 /proc/uptime) seconds"
+echo "Memory   : $(awk '/MemTotal/{t=$2} /MemAvailable/{a=$2} END{printf "%d MB total, %d MB available", t/1024, a/1024}' /proc/meminfo)"
+echo "CPU      : $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | sed 's/^ //')"
+echo "Network  :"
+ip -4 addr show 2>/dev/null | awk '/inet /{print "  " $NF ": " $2}'
+echo "Rootfs   : initramfs (live, changes are lost on reboot)"
