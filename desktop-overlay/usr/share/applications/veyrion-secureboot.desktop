@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=SecureBoot
+Exec=veyrion-secureboot-v05
+Icon=settings
+Categories=System;

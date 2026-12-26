@@ -9,6 +9,8 @@ mkdir -p /dev/pts /dev/shm /run /run/user/1000 /tmp
 mount -t devpts devpts /dev/pts 2>/dev/null
 mount -t tmpfs tmpfs /dev/shm 2>/dev/null
 mount -t tmpfs tmpfs /run 2>/dev/null
+mkdir -p /sys/fs/cgroup; mount -t cgroup2 none /sys/fs/cgroup 2>/dev/null
+mkdir -p /run/user/1000; chown ahmed:ahmed /run/user/1000 2>/dev/null; chmod 700 /run/user/1000
 mkdir -p /run/user/1000 /run/dbus; chmod 1777 /tmp
 chown ahmed:ahmed /run/user/1000; chmod 700 /run/user/1000
 chmod 666 /dev/ttyS0 2>/dev/null

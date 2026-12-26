@@ -4,7 +4,7 @@
 # existing partitions untouched). Optional LUKS2 root encryption.
 # Safety: refuses the live-medium disk and non-disk targets.
 set -eu
-DISK=""; MODE=""; USERNAME="ahmed"; PWFILE=""; ENCRYPT=0; PROFILE=office
+DISK=""; MODE=""; USERNAME="ahmed"; PWFILE=""; ENCRYPT=0; PROFILE=office; SHRINK_NTFS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --disk) DISK=$2; shift 2;;
@@ -13,6 +13,7 @@ while [ $# -gt 0 ]; do
     --password-file) PWFILE=$2; shift 2;;
     --encrypt) ENCRYPT=$2; shift 2;;
     --profile) PROFILE=$2; shift 2;;
+    --shrink-ntfs) SHRINK_NTFS=1; shift;;
     *) echo "unknown arg $1"; exit 2;;
   esac
 done
@@ -41,6 +42,24 @@ else
   # Dual boot: use the largest free region; never touch existing partitions.
   log "Finding free space on $DISK (existing systems untouched)"
   FREE=$(sfdisk -F "$DISK" 2>/dev/null | awk 'NR>1 && $3 ~ /^[0-9]+$/ {print $1, $3}' | sort -k2 -n | tail -1)
+  FREE_SECTORS=$(echo "$FREE" | cut -d' ' -f2)
+  if [ "$SHRINK_NTFS" = 1 ] && { [ -z "$FREE" ] || [ "${FREE_SECTORS:-0}" -le 16777216 ]; }; then
+    # Explicit opt-in only: shrink the largest NTFS (Windows) partition
+    # by 16 GiB with ntfsresize, then shrink the partition with parted.
+    # Refuses dirty NTFS (ntfsresize itself refuses) and never formats.
+    log "Shrinking Windows NTFS partition by 16 GiB (explicit opt-in)"
+    command -v ntfsresize >/dev/null || { echo "ERROR: ntfsresize missing"; exit 1; }
+    NTPART=$(blkid -t TYPE=ntfs -o device | grep "^$DISK" | head -1)
+    [ -n "$NTPART" ] || { echo "ERROR: no NTFS partition on $DISK"; exit 1; }
+    NTNUM=$(echo "$NTPART" | grep -o '[0-9]*$')
+    NTSIZE=$(blockdev --getsize64 "$NTPART")
+    NEWSIZE=$((NTSIZE - 17179869184))
+    [ "$NEWSIZE" -gt 21474836480 ] || { echo "ERROR: NTFS partition too small to shrink"; exit 1; }
+    ntfsresize -f -s "$NEWSIZE" "$NTPART"
+    parted -s "$DISK" resizepart "$NTNUM" $((NEWSIZE / 1048576 + $(parted -sm "$DISK" unit MiB print | awk -F: -v n="$NTNUM" '$1==n{gsub("MiB","",$2); print $2}')))MiB
+    sync
+    FREE=$(sfdisk -F "$DISK" 2>/dev/null | awk 'NR>1 && $3 ~ /^[0-9]+$/ {print $1, $3}' | sort -k2 -n | tail -1)
+  fi
   [ -n "$FREE" ] || { echo "ERROR: no free space found. Shrink Windows first, then retry."; exit 1; }
   START=$(echo "$FREE" | cut -d' ' -f1); SECTORS=$(echo "$FREE" | cut -d' ' -f2)
   # need at least ~8 GiB (512M ESP + root)
@@ -108,6 +127,14 @@ chroot "$T" /bin/sh -c "
   ln -sf /usr/lib/veyrionos/init /sbin/init
 "
 printf '%s:%s\n' "$USERNAME" "$PW" | chroot "$T" chpasswd
+# Forced password change at first login if the temporary password was
+# kept (installer UI passes the user's own password; default = veyrion).
+if [ "$PW" = veyrion ]; then
+  mkdir -p "$T/home/$USERNAME/.config/veyrion"
+  : > "$T/home/$USERNAME/.config/veyrion/first-login"
+  chroot "$T" chage -d 0 "$USERNAME" 2>/dev/null || true
+  log "Temporary password kept: forced change at first login"
+fi
 # Installer profile (v0.4): Daily = browser/media/utilities, lighter;
 # Office = Daily + LibreOffice + Thunderbird mail/calendar.
 echo "$PROFILE" > "$T/etc/veyrion-profile"

@@ -263,12 +263,13 @@ class Voice(App):
         b2.connect('clicked', lambda *_: self.ocr())
         self.row(box, b1, b2)
     def availability(self):
-        whisper = run(['sh', '-c', 'command -v whisper-cpp || command -v whisper || true'])
+        whisper = run(['sh', '-c', 'command -v whisper-cli || command -v whisper-cpp || true'])
         tess = run(['sh', '-c', 'tesseract --list-langs 2>&1 | tail -n +2 | tr "\\n" " "'])
         return ('Speech recognition engine: ' +
-                (whisper or 'not installed in this build (no offline Arabic/English '
-                 'model packaged yet; recording works, transcription is documented '
-                 'as a limit)') +
+                ((whisper + ' (whisper.cpp; model downloads on first use to '
+                  '~/.local/share/veyrionos/models/ — tiny-q5_1 32MB EN/light, '
+                  'base-q5_1 60MB Arabic candidate; tiny Arabic quality is poor)')
+                 if whisper else 'not installed') +
                 '\nOCR languages: ' + (tess or 'tesseract missing'))
     def record(self):
         self.tv.get_buffer().set_text('Recording 5 seconds… speak now')

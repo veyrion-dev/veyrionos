@@ -1,0 +1,16 @@
+[package]
+name = "veyrion-ab-update"
+version = "0.5.0"
+edition = "2021"
+description = "VeyrionOS signed A/B delta update engine (no external crates)"
+license = "MIT"
+
+# Standalone crate: intentionally not a member of ../Cargo.toml workspace,
+# so it can be built/tested in isolation. Integration into the workspace
+# is a separate, explicit step.
+[workspace]
+
+[dependencies]
+
+[profile.release]
+opt-level = 2

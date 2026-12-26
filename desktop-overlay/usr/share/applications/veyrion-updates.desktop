@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Updates
+Exec=veyrion-updates-v05
+Icon=snapshots
+Categories=System;

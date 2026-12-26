@@ -1,5 +1,8 @@
 #!/bin/sh
 veyrion-shell >/tmp/veyrion-shell.log 2>&1 &
+if [ -f "$HOME/.config/veyrion/first-login" ]; then
+  ( sleep 6; veyrion-firstlogin-v05 >/tmp/firstlogin.log 2>&1 & ) &
+fi
 mako >/tmp/mako.log 2>&1 &
 python3 /usr/lib/veyrionos/clipboard-daemon.py >/tmp/clipboard.log 2>&1 &
 if [ -f "$HOME/.config/veyrion/backup-dest" ]; then
@@ -65,6 +68,27 @@ if grep -q veyrion.test /proc/cmdline; then
     WAIT=12 run SNAPSHOTS veyrion-snapshots
     WAIT=12 run SHARED veyrion-shared
     WAIT=14 run INSTALLER veyrion-installer
+    WAIT=14 run PERMISSIONS veyrion-permissions-v05
+    WAIT=12 run UPDATES veyrion-updates-v05
+    WAIT=12 run SECUREBOOT veyrion-secureboot-v05
+    WAIT=12 run MISSION2 veyrion-mission-v05
+    echo "-- v05 backends --" >/dev/ttyS0
+    vpkg sources >/dev/ttyS0 2>&1
+    vpkg featured >/dev/ttyS0 2>&1 | head -14
+    vpkg info firefox >/dev/ttyS0 2>&1 | tail -2
+    timeout 30 flatpak list --user >/dev/ttyS0 2>&1; echo "flatpak-list-rc=$?" >/dev/ttyS0
+    timeout 30 flatpak run --user org.gnome.Calculator --version >/dev/ttyS0 2>&1; echo "flatpak-calc-rc=$?" >/dev/ttyS0
+    timeout 30 nix --version >/dev/ttyS0 2>&1; echo "nix-rc=$?" >/dev/ttyS0
+    timeout 30 hello >/dev/ttyS0 2>&1; echo "hello-rc=$?" >/dev/ttyS0
+    timeout 60 distrobox list >/dev/ttyS0 2>&1; echo "distrobox-rc=$?" >/dev/ttyS0
+    echo "-- sandbox test --" >/dev/ttyS0
+    echo secret-test > "$HOME/Documents/secret.txt"
+    timeout 30 veyrion-sandbox test >/dev/ttyS0 2>&1; echo "sandbox-rc=$?" >/dev/ttyS0
+    echo "-- ab update test --" >/dev/ttyS0
+    timeout 120 sh /usr/share/veyrionos/tests/ab-update-tests.sh /usr/bin/veyrion-ab-update >/dev/ttyS0 2>&1; echo "ab-selftest-rc=$?" >/dev/ttyS0
+    echo "-- secureboot tools --" >/dev/ttyS0
+    ls /usr/share/veyrionos/secureboot/ >/dev/ttyS0 2>&1
+    timeout 20 waydroid status >/dev/ttyS0 2>&1; echo "waydroid-rc=$?" >/dev/ttyS0
     WAIT=12 run TASKMANAGER veyrion-taskmanager
     WAIT=12 run SCREENSHOT veyrion-screenshot
     grim "$HOME/Pictures/test-screenshot.png" && echo "grim-ok" >/dev/ttyS0

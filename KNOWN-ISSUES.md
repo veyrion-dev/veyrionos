@@ -133,3 +133,49 @@
 - Screenshot timing lags heavy apps (Firefox/LibreOffice/Thunderbird
   under TCG); logs + in-guest actions confirm they ran.
 - Real E6540 hardware still untested; Secure Boot must stay off.
+
+## v0.5 (complete the rest, except real-hardware test)
+Proven:
+- Flatpak: Flathub user remote + org.gnome.Calculator 51.1 installed
+  in isolated overlay experiment (GNOME runtime ~1.1GB installed);
+  binary ran headless from runtime files. In-guest `flatpak list`
+  works; Calculator is NOT pre-seeded in the ISO (size), and QEMU
+  user-net DNS blocks remote-add in-guest (flatpak-remote-rc=1).
+- Nix 2.31.5 binary runs in guest (nix-rc=0) via manual extract of
+  signed apk + liblowdown.so.4->.so.5 shim; Alpine 3.25 nix package
+  itself is broken (so:liblowdown.so.4 unsatisfiable). Trivial nix
+  build proven in experiment; nixpkgs#hello not proven (host xattr).
+- Distrobox/podman installed; `distrobox list` rc=0 in guest after
+  mounting cgroup2 in init; podman container run + distrobox create
+  proven in experiment with local Alpine image. Debian image pull
+  failed (TLS timeout to registry-1.docker.io; retry needs approval),
+  so Debian/apt GUI apps are NOT proven.
+- Waydroid: status works; init not proven (no binder on build host,
+  ~1.04GB download; kernel has binder/binderfs). No Android app proven.
+- A/B delta updates: Rust engine, 6 unit + 59 integration tests pass
+  (delta-only fetch, tamper/wrong-key rejection, rollback after 3
+  boot failures, promotion). Test keys only; production key with Ahmed.
+- Sandbox: bubblewrap default-deny proven (host fixtures + in-guest
+  sandbox-ran rc=0); camera/mic were fixture files, portals not covered.
+- Secure Boot: PK/KEK/db test hierarchy, sbsign/sbverify, OVMF boot
+  with our keys; unsigned/tampered rejected. ISO itself unsigned.
+- NTFS shrink: ntfsresize proven on synthetic image (payload identical
+  after shrink); installer opt-in --shrink-ntfs, real Windows partition
+  (BitLocker/hibernation/dirty) untested; schedules chkdsk.
+- Voice: whisper.cpp on musl proven, English transcript exact on human
+  sample; Arabic with tiny model largely unintelligible; model not in
+  ISO (download on first use).
+- Store mature (catalog/screenshots/incremental size/duplicate warning/
+  source badges), permissions/updates/secureboot/first-login/mission
+  apps, docs (Arabic install guide, hardware list, download page).
+- QEMU app gate: 41 markers, 0 tracebacks, two full runs (run 2 after
+  fixing nix deps, sandbox /bin bind, cgroup2 mount). ISO BIOS+UEFI
+  boot screenshots clean. Some app screenshots mistimed/black under
+  TCG; logs/in-guest actions are the evidence.
+Fixed during v0.5 completion: build script skipped v0.5 packages when
+firefox already present; noarch container-libs/distrobox needed direct
+file install; nix missing gc/cpuid/boost/git2/llhttp libs; sandbox
+could not exec sh (/bin not bound); podman "Cgroups v1 not supported"
+(no cgroup2 mount in init).
+Still not proven: real E6540 hardware, Waydroid Android app, Debian
+container apps, production signing keys, Arabic dictation quality.

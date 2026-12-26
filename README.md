@@ -26,9 +26,11 @@ glass, macOS-like desktop, icons, and wallpapers.
   تشفير LUKS2 اختياري، مستخدم/كلمة سر، وملفا تثبيت Daily وOffice.
   مختبَر في QEMU: مسح، إقلاع مزدوج بجانب ويندوز وهمي بقي سليمًا،
   وتثبيت مشفر فُتح بكلمة السر وأقلع لسطح المكتب.
-- **الأمان الحالي:** مستخدم عادي (root مقفل)، جدار nftables يرفض
-  الوارد افتراضيًا، لا Telemetry، كلمة سر الجلسة الحية المؤقتة
-  `veyrion` تُغيَّر بـ`passwd`.
+- **الأمان الحالي:** المستخدم مالك الجهاز ويرفع صلاحياته عند الحاجة
+  بـ`doas` بكلمة سره (حساب root نفسه مقفل للدخول المباشر، مثل
+  macOS وUbuntu)، جدار nftables يرفض الوارد افتراضيًا، لا
+  Telemetry، كلمة سر الجلسة الحية المؤقتة `veyrion` تُغيَّر
+  بـ`passwd`.
 
 ### سطح المكتب / Desktop
 
@@ -59,10 +61,19 @@ glass, macOS-like desktop, icons, and wallpapers.
 
 ### الحزم والتحديث / Packages and updates
 
-- متجر و`vpkg` فوق apk الموقعة، Flatpak مثبّت وموصّل بـFlathub،
-  Waydroid مثبّت بمشغّل «تطبيقات أندرويد».
-- نموذج تحديث دلتا موقّع (manifest chunks + ed25519، مفاتيح
-  اختبار): تحقق ورفض تلاعب وإعادة بناء صورة مطابقة من المتغير فقط.
+- متجر ناضج (كتالوج بصور وأوصاف وحجم تزايدي وتحذير تكرار وشارة
+  مصدر) و`vpkg` بمصادر قابلة للتبديل: apk، Flatpak/Flathub
+  (تثبيت GNOME Calculator من Flathub مثبت في تجربة معزولة)، Nix
+  (الباينري يعمل؛ حزمة Alpine مكسورة التبعية وتُستخرج يدويًا)،
+  Distrobox/podman لبيئات apt/pacman/dnf، وWaydroid للأندرويد.
+- تحديثات A/B دلتا موقعة بمحرك Rust: manifest chunks وتوقيع
+  ed25519 (مفاتيح اختبار)، تنزيل المتغير فقط، رفض التلاعب، ورجوع
+  تلقائي عند فشل الإقلاع — 59 اختبار تكامل و6 اختبارات وحدة ناجحة.
+- عزل تطبيقات bubblewrap بأذونات كاميرا/مايك/موقع/منزل/شبكة
+  (الرفض الافتراضي مثبت)، تجهيز Secure Boot بسلسلة PK/KEK/db
+  (إقلاع OVMF بمفاتيح اختبار مثبت)، تغيير كلمة سر إجباري أول دخول،
+  تصغير قسم NTFS اختياري في المثبّت، وكتابة صوتية whisper.cpp
+  محلية (النموذج ينزّل عند أول استخدام).
 - قياس Shared Layer: التكرار داخل جذر apk ‏2MiB فقط لأن المكتبات
   مشتركة أصلًا، وأداة التقرير تقيس التكرار حيًا.
 - لقطة نظام تلقائية قبل `vpkg update`.
@@ -70,30 +81,36 @@ glass, macOS-like desktop, icons, and wallpapers.
 ### الاختبار / Testing
 
 - كل تطبيق يُفتح في QEMU بإجراء حقيقي ويُصوَّر، مرتين كاملتين،
-  بصفر انهيار (37 تطبيقًا في الإصدار الحالي)، وإقلاع ISO ‏BIOS
+  بصفر انهيار (41 علامة تطبيق/ميزة في الإصدار الحالي)، وإقلاع ISO ‏BIOS
   وUEFI مثبت، والمثبّت مختبَر على أقراص افتراضية.
 
 ## حدود حالية / Current limits
 
 - لم يُختبر بعد على عتاد حقيقي؛ كل الإثبات QEMU.
-- تثبيت تطبيق Flatpak وتشغيل تطبيق أندرويد عبر Waydroid غير
-  مثبتين بعد (التهيئة تحتاج شبكة وتنزيلًا كبيرًا).
-- الكتابة الصوتية تسجيل+OCR دون تعرف صوتي بعد.
-- Secure Boot غير موقّع بعد؛ يجب إيقافه للإقلاع.
-- التحديثات A/B الإنتاجية غير مفعّلة؛ النموذج بمفاتيح اختبار.
-- Not yet tested on real hardware; all proof is QEMU. Flatpak app
-  install and Waydroid Android apps are not yet proven, voice
-  typing has no speech recognition yet, Secure Boot is not signed
-  yet, and production A/B updates are not enabled.
+- تشغيل تطبيق أندرويد عبر Waydroid غير مثبت بعد (يحتاج binder
+  على عتاد حقيقي وتنزيل ~1GB)، وصورة Debian للحاويات لم تُسحب بعد
+  في بيئة الاختبار، وتثبيت Flatpak مثبت في تجربة معزولة لا داخل
+  ISO نفسه.
+- الكتابة الصوتية: محرك whisper.cpp مثبت للإنجليزية؛ جودة العربية
+  بالنموذج الصغير ضعيفة وتحتاج نموذجًا أكبر وميكروفونًا حقيقيًا.
+- Secure Boot: السلسلة مثبتة بمفاتيح اختبار في OVMF؛ ISO الحالي
+  غير موقّع بمفتاح إنتاج، فيجب إيقاف Secure Boot للإقلاع.
+- التحديثات A/B الإنتاجية غير مفعّلة؛ المحرك بمفاتيح اختبار
+  ومفتاح الإنتاج عند Ahmed.
+- Not yet tested on real hardware; all proof is QEMU. Waydroid
+  Android apps are not yet proven, the Debian container image was
+  not pulled in the test environment, Arabic voice quality with
+  the tiny model is poor, the ISO is not production-signed for
+  Secure Boot, and production A/B updates are not enabled.
 
 ## البناء / Building
 
 ```sh
-./build-v04.sh   # يخرج ISO الإصدار الحالي / current release ISO
+./build-v05.sh   # يخرج ISO الإصدار الحالي / current release ISO
 ```
 
 سكربتات بناء الإصدارات السابقة موجودة في المستودع
-(`build.sh`، `build-v02.sh`، `build-v021.sh`، `build-v03.sh`).
+(`build.sh` حتى `build-v04.sh`).
 
 ## التراخيص / Licenses
 

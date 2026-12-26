@@ -1,0 +1,30 @@
+#!/bin/sh
+# veyrion-sandbox: run a command inside bubblewrap with Veyrion
+# permission profile (~/.config/veyrion/permissions.json).
+# Default: no home, no camera/mic devices, no network, read-only /usr.
+set -eu
+PERMS="$HOME/.config/veyrion/permissions.json"
+has() { [ -f "$PERMS" ] && grep -q "\"$1\": true" "$PERMS"; }
+if [ "${1:-}" = test ]; then
+  echo "== sandbox denial test (default profile) =="
+  "$0" run sh -c 'ls ~/Documents 2>&1; ls /dev/video* 2>&1; ping -c1 -W2 1.1.1.1 2>&1 | head -2; echo sandbox-ran; id'
+  echo "== end =="
+  exit 0
+fi
+[ "${1:-}" = run ] && shift
+ARGS="--ro-bind /usr /usr --ro-bind /bin /bin --ro-bind /lib /lib --ro-bind /etc /etc --proc /proc --dev /dev --setenv PATH /usr/bin:/bin:/usr/sbin:/sbin
+  --tmpfs /tmp --tmpfs $HOME --unshare-all --die-with-parent
+  --setenv HOME $HOME --chdir $HOME"
+# merged-usr symlinks
+for d in bin lib sbin lib64; do [ -L /$d ] && ARGS="$ARGS --symlink usr/$d /$d"; done
+if has home; then ARGS="$ARGS --bind $HOME/Documents $HOME/Documents"; fi
+if has camera; then
+  for v in /dev/video*; do [ -e "$v" ] && ARGS="$ARGS --dev-bind $v $v"; done
+fi
+if has microphone; then ARGS="$ARGS --dev-bind /dev/snd /dev/snd"; fi
+if has network; then ARGS=$(printf '%s' "$ARGS" | sed 's/--unshare-all/--unshare-user --unshare-pid --unshare-uts --unshare-ipc --unshare-cgroup/'); fi
+# location: no device by default; permission only records consent for apps
+bwrap $ARGS "$@" 2>/tmp/veyrion-sandbox.err && exit 0
+# fallback: some kernels/containers refuse mounting proc in userns
+ARGS=$(printf '%s' "$ARGS" | sed 's/--proc \/proc//')
+exec bwrap $ARGS "$@"
