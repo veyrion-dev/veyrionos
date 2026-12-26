@@ -1,10 +1,49 @@
 # VeyrionOS
 
-توزيعة لينكس خاصة مبنية من الصفر: نواة لينكس الأصلية مجمّعة بإعداداتنا،
-وBusyBox مربوطة بـmusl، ونظام إقلاع (init) من كتابتنا.
-A Linux distribution built from scratch: vanilla Linux kernel compiled
-with our own config, BusyBox statically linked against musl, and our
-own init.
+توزيعة لينكس عربية/إنجليزية مبنية من الصفر بسطح مكتب زجاجي قريب من
+تجربة macOS، من كتابتنا وأيقوناتنا وخلفياتنا.
+An Arabic/English Linux distribution built from scratch with our own
+glass, macOS-like desktop, icons, and wallpapers.
+
+## القدرات الحالية — v0.4 / Current capabilities — v0.4
+
+- **الأساس:** نواة Linux 6.18.71 مجمّعة بإعداداتنا (279 خيارًا، 174
+  وحدة)، جذر apk/musl موقّع الحزم، ISO حي BIOS+UEFI يعمل من الذاكرة
+  دون لمس القرص، ومثبّت عربي/إنجليزي بسيط: تثبيت بجانب ويندوز في مساحة
+  فارغة، أو مسح قرص، أو تشفير LUKS2، وملفا Daily وOffice.
+- **سطح المكتب:** شريط قوائم زجاجي شفاف، Dock عائم مكبّر عند التمرير،
+  بحث Spotlight، Launchpad، مركز تحكم، مركز إشعارات، نوافذ مستديرة
+  بأزرار مرور، عربي RTL كامل وإنجليزي، زجاج صافٍ/مظلل، قفل شاشة.
+- **تطبيقات حقيقية:** Firefox، LibreOffice بحزمة عربية، Thunderbird
+  بريد/تقويم، عارض PDF، مشغلات وسائط، طباعة CUPS، بلوتوث، OCR
+  عربي/إنجليزي، قارئ شاشة Orca، و13 أداة Veyrion (حاسبة، محول،
+  مولد كلمات سر، بصمات ملفات، منتقي ألوان، إعادة تسمية جماعية، محلل
+  قرص، مؤقت، عارض خطوط وصور وفيديو وموسيقى...).
+- **النظام:** إعدادات واي فاي/بلوتوث/طاقة/سطوع/إمكانية وصول، مدير
+  مهام، مدير أجهزة وحل مشاكل، لقطات قبل التحديث، نسخ احتياطي،
+  مشاركة ملفات LAN ورفع من الهاتف، سجل حافظة، لقطة وتسجيل شاشة،
+  بحث مفهرس ومصغرات، جدار nftables يرفض الوارد، مستخدم عادي لا root.
+- **الحزم والتحديث:** متجر و`vpkg` فوق apk، Flatpak مثبّت وموصّل،
+  Waydroid مثبّت، نموذج تحديث دلتا موقّع (مفاتيح اختبار) رفض التلاعب
+  وبنى الصورة مطابقة، وقياس Shared Layer أظهر تكرارًا داخليًا 2MiB فقط.
+- **الاختبار:** كل تطبيق يُفتح بإجراء حقيقي في QEMU مرتين بصفر
+  انهيار (37 تطبيقًا في v0.4)، وإقلاع BIOS وUEFI مثبت.
+
+### حدود صادقة / Honest limits
+
+- لم يُختبر بعد على عتاد حقيقي؛ كل الإثبات QEMU.
+- تثبيت تطبيق Flatpak وتشغيل تطبيق أندرويد Waydroid غير مثبتين بعد.
+- الكتابة الصوتية تسجيل+OCR دون تعرف صوتي، وSecure Boot غير موقّع
+  بعد (يجب إيقافه)، وكلمة سر الجلسة الحية المؤقتة `veyrion`.
+- Not yet tested on real hardware; all proof is QEMU. Flatpak app
+  install and Waydroid Android apps are not yet proven, voice typing
+  has no speech recognition yet, and Secure Boot is not signed yet.
+
+التنزيل: https://github.com/veyrion-dev/veyrionos/releases
+
+---
+
+## تاريخ الإصدارات / Release history
 
 ## الإصدار 0.1 / Version 0.1
 
