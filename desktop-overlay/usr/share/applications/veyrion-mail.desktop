@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Thunderbird Mail
+Exec=thunderbird
+Icon=mail
+Categories=Utility;

@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""Veyrion signed chunk-delta prototype (v0.4, TEST keys only).
+
+make-manifest IMAGE OUT.json   chunk hashes + whole-image hash
+sign MANIFEST KEY.pem          ed25519 signature via openssl -> MANIFEST.sig
+verify MANIFEST PUB.pem        verify signature; exit 1 if bad
+delta OLD.json NEW.json        print chunks that changed (download list)
+apply OLD_IMAGE NEW.json CHUNKDIR OUT   rebuild image from old + new chunks
+Production signing key stays with Ahmed; this ships no private key."""
+import hashlib, json, os, subprocess, sys
+CHUNK = 262144
+
+def chunks(path):
+    out = []
+    with open(path, 'rb') as f:
+        while True:
+            data = f.read(CHUNK)
+            if not data: break
+            out.append(hashlib.sha256(data).hexdigest())
+    return out
+
+def main():
+    cmd = sys.argv[1] if len(sys.argv) > 1 else 'help'
+    if cmd == 'make-manifest':
+        img, out = sys.argv[2], sys.argv[3]
+        whole = hashlib.sha256(open(img, 'rb').read()).hexdigest()
+        m = {'format': 'veyrion-delta-1', 'image': os.path.basename(img),
+             'size': os.path.getsize(img), 'chunk_size': CHUNK,
+             'sha256': whole, 'chunks': chunks(img)}
+        json.dump(m, open(out, 'w'), indent=1)
+        print(f'manifest {out}: {len(m["chunks"])} chunks')
+    elif cmd == 'sign':
+        man, key = sys.argv[2], sys.argv[3]
+        subprocess.run(['openssl', 'pkeyutl', '-sign', '-inkey', key,
+                        '-rawin', '-in', man, '-out', man + '.sig'], check=True)
+        print('signed', man + '.sig')
+    elif cmd == 'verify':
+        man, pub = sys.argv[2], sys.argv[3]
+        r = subprocess.run(['openssl', 'pkeyutl', '-verify', '-pubin',
+                            '-inkey', pub, '-rawin', '-in', man,
+                            '-sigfile', man + '.sig'])
+        print('signature OK' if r.returncode == 0 else 'SIGNATURE INVALID')
+        sys.exit(r.returncode)
+    elif cmd == 'delta':
+        old = json.load(open(sys.argv[2])); new = json.load(open(sys.argv[3]))
+        oldset = set(old['chunks'])
+        changed = [i for i, c in enumerate(new['chunks']) if c not in oldset]
+        print(f'{len(changed)}/{len(new["chunks"])} chunks to download '
+              f'({len(changed)*CHUNK/1048576:.2f} MiB of '
+              f'{new["size"]/1048576:.2f} MiB)')
+        print(' '.join(str(i) for i in changed))
+    elif cmd == 'apply':
+        old_img, man, chunkdir, out = sys.argv[2:6]
+        new = json.load(open(man))
+        old_data = open(old_img, 'rb').read()
+        old_chunks = {}
+        for i in range(0, len(old_data), CHUNK):
+            piece = old_data[i:i + CHUNK]
+            old_chunks[hashlib.sha256(piece).hexdigest()] = piece
+        with open(out, 'wb') as f:
+            for i, h in enumerate(new['chunks']):
+                if h in old_chunks:
+                    f.write(old_chunks[h])
+                else:
+                    f.write(open(os.path.join(chunkdir, f'chunk-{i:06d}'), 'rb').read())
+        got = hashlib.sha256(open(out, 'rb').read()).hexdigest()
+        ok = got == new['sha256']
+        print('rebuilt image hash', 'OK' if ok else 'MISMATCH')
+        sys.exit(0 if ok else 1)
+    elif cmd == 'export-chunks':
+        img, man, chunkdir = sys.argv[2:5]
+        os.makedirs(chunkdir, exist_ok=True)
+        data = open(img, 'rb').read()
+        for i in range(0, len(data), CHUNK):
+            open(os.path.join(chunkdir, f'chunk-{i//CHUNK:06d}'), 'wb').write(
+                data[i:i + CHUNK])
+        print('exported chunks to', chunkdir)
+    else:
+        print(__doc__)
+
+if __name__ == '__main__':
+    main()

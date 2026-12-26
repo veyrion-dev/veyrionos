@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=PDF Viewer
+Exec=evince
+Icon=pdf
+Categories=Utility;

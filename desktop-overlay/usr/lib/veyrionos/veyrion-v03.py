@@ -175,6 +175,13 @@ class Installer(App):
         self.pw_e = Gtk.Entry(); self.pw_e.set_visibility(False); self.box.append(self.pw_e)
         self.enc = Gtk.CheckButton(label=tr('encrypt')); self.enc.set_active(True)
         self.box.append(self.enc)
+        self.box.append(Gtk.Label(label='Profile / الملف:'))
+        self.daily_rb = Gtk.CheckButton(
+            label='Daily — browser, media, utilities (lighter)')
+        self.office_rb = Gtk.CheckButton(
+            label='Office — Daily + LibreOffice + Thunderbird mail/calendar')
+        self.office_rb.set_group(self.daily_rb); self.office_rb.set_active(True)
+        self.box.append(self.daily_rb); self.box.append(self.office_rb)
         self.nav()
     def p_summary(self):
         t = Gtk.Label(label=tr('summary')); t.add_css_class('title'); self.box.append(t)
@@ -183,6 +190,7 @@ class Installer(App):
                f"{d.get('path','?')} · {round(d.get('size',0)/1e9)} GB\n"
                f"{tr('user')}: {self.user_e.get_text()}\n"
                f"{tr('encrypt')}: {'✓' if self.enc.get_active() else '—'}\n"
+               f"Profile: {'Daily' if self.daily_rb.get_active() else 'Office'}\n"
                f"{tr('backup_remind')}")
         lbl = Gtk.Label(label=txt); lbl.set_wrap(True); self.box.append(lbl)
         self.nav(next_label=tr('install'), on_next=lambda: self.show_page(4))
@@ -200,7 +208,8 @@ class Installer(App):
                '--disk', (self.sel_disk or {}).get('path', ''),
                '--mode', self.mode, '--user', self.user_e.get_text() or 'ahmed',
                '--password-file', pw_file,
-               '--encrypt', '1' if self.enc.get_active() else '0']
+               '--encrypt', '1' if self.enc.get_active() else '0',
+               '--profile', 'daily' if self.daily_rb.get_active() else 'office']
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE,
                                      stderr=subprocess.STDOUT, text=True)
         GLib.io_add_watch(self.proc.stdout, GLib.IO_IN | GLib.IO_HUP, self.on_log)

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=LAN Sharing & Phone
+Exec=veyrion-share
+Icon=share
+Categories=Utility;

@@ -93,7 +93,12 @@ TINTED_CSS = b"""
 .panel { background: linear-gradient(to bottom, rgba(58,50,92,0.94), rgba(38,34,64,0.96)); }
 """
 def load_css():
-    p = Gtk.CssProvider(); p.load_from_data(CSS + (TINTED_CSS if glass_mode() == 'tinted' else b''))
+    p = Gtk.CssProvider(); extra = b''
+    if os.path.exists(HOME + '/.config/veyrion/reduce-transparency'):
+        extra += b'.glass,.dock,.panel { background: #23232e; }'
+    if os.path.exists(HOME + '/.config/veyrion/high-contrast'):
+        extra += b'window { color: #000; } .panel { background: #000; color: #fff; border: 2px solid #fff; }'
+    p.load_from_data(CSS + (TINTED_CSS if glass_mode() == 'tinted' else b'') + extra)
     disp = Gdk.Display.get_default()
     if disp is not None:
         Gtk.StyleContext.add_provider_for_display(
@@ -180,7 +185,7 @@ class Shell(Gtk.Application):
         bar.append(cc)
         sp2 = Gtk.Button(label='⌕'); sp2.connect('clicked', lambda *_: self.toggle_spotlight())
         bar.append(sp2)
-        self.clock = Gtk.Button(label=''); bar.append(self.clock)
+        self.clock = Gtk.Button(label=''); self.clock.connect('clicked', lambda *_: spawn('veyrion-notifications')); bar.append(self.clock)
         w.add_css_class('barwin'); w.set_child(bar); w.present(); self.bar_win = w
         self.tick(); GLib.timeout_add_seconds(5, self.tick)
     def tick(self):
@@ -335,6 +340,26 @@ class Shell(Gtk.Application):
             vol.connect('value-changed', lambda s: spawn(
                 f'wpctl set-volume @DEFAULT_AUDIO_SINK@ {int(s.get_value())}%'))
             box.append(Gtk.Label(label=tr('volume'))); box.append(vol)
+            box.append(Gtk.Label(label=tr('network') + ': ' + self.net_lbl.get_label()))
+            wifi = Gtk.Button(label='Wi-Fi settings')
+            wifi.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-settings')))
+            box.append(wifi)
+            box.append(Gtk.Label(label='Brightness'))
+            bri = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 100, 5)
+            bri.set_value(80)
+            bri.connect('value-changed', lambda sc: spawn(
+                f'brightnessctl set {int(sc.get_value())}%'))
+            box.append(bri)
+            box.append(Gtk.Label(label='Battery: ' + self.bat_lbl.get_label()))
+            saver = Gtk.Button(label='Battery Saver')
+            saver.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-battery')))
+            box.append(saver)
+            notif = Gtk.Button(label='Notification Center')
+            notif.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-notifications')))
+            box.append(notif)
+            mission = Gtk.Button(label='Mission Control')
+            mission.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-mission')))
+            box.append(mission)
             lk = Gtk.Button(label=tr('lock'))
             lk.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-lock')))
             box.append(lk)
@@ -460,16 +485,71 @@ class Settings(AppWin):
         vol.connect('value-changed', lambda s: spawn(
             f'wpctl set-volume @DEFAULT_AUDIO_SINK@ {int(s.get_value())}%'))
         pg.append(vol); pages[tr('sound')] = pg
+
+        # Wi-Fi (iwd)
+        pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pg.set_margin_top(20); pg.set_margin_start(20)
+        pg.append(Gtk.Label(label='Wi-Fi'))
+        self.wifi_info = Gtk.Label(label='…'); self.wifi_info.set_wrap(True)
+        pg.append(self.wifi_info)
+        scan = Gtk.Button(label='Scan networks')
+        scan.connect('clicked', lambda *_: self.wifi_scan()); pg.append(scan)
+        self.wifi_ssid = Gtk.Entry(); self.wifi_ssid.set_placeholder_text('Network name (SSID)')
+        pg.append(self.wifi_ssid)
+        self.wifi_pw = Gtk.Entry(); self.wifi_pw.set_visibility(False)
+        self.wifi_pw.set_placeholder_text(tr('password')); pg.append(self.wifi_pw)
+        conn = Gtk.Button(label='Connect')
+        conn.connect('clicked', lambda *_: self.wifi_connect()); pg.append(conn)
+        pages['Wi-Fi'] = pg; self.wifi_scan()
+        # Bluetooth
+        pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pg.set_margin_top(20); pg.set_margin_start(20)
+        pg.append(Gtk.Label(label='Bluetooth'))
+        self.bt_info = Gtk.Label(label='…'); self.bt_info.set_wrap(True); pg.append(self.bt_info)
+        btr = Gtk.Button(label='Refresh / scan 5s')
+        btr.connect('clicked', lambda *_: self.bt_refresh()); pg.append(btr)
+        pages['Bluetooth'] = pg; self.bt_refresh()
+        # Power & brightness
+        pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pg.set_margin_top(20); pg.set_margin_start(20)
+        pg.append(Gtk.Label(label='Power & Brightness'))
+        self.pwr_info = Gtk.Label(label='…'); pg.append(self.pwr_info)
+        bri = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 10, 100, 5)
+        bri.set_value(80)
+        bri.connect('value-changed', lambda sc: spawn(
+            f'brightnessctl set {int(sc.get_value())}%'))
+        pg.append(Gtk.Label(label='Brightness')); pg.append(bri)
+        saver = Gtk.Button(label='Battery Saver')
+        saver.connect('clicked', lambda *_: spawn('veyrion-battery')); pg.append(saver)
+        pages['Power'] = pg; self.pwr_refresh()
+        # Accessibility
+        pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pg.set_margin_top(20); pg.set_margin_start(20)
+        pg.append(Gtk.Label(label='Accessibility'))
+        for label, key in [('Large text', 'large-text'),
+                           ('High contrast', 'high-contrast'),
+                           ('Reduce transparency', 'reduce-transparency')]:
+            cb = Gtk.CheckButton(label=label)
+            cb.set_active(os.path.exists(f'{HOME}/.config/veyrion/{key}'))
+            cb.connect('toggled', lambda b, k=key: self.a11y(k, b.get_active()))
+            pg.append(cb)
+        orca = Gtk.Button(label='Screen reader (Orca)')
+        orca.connect('clicked', lambda *_: spawn('orca')); pg.append(orca)
+        mag = Gtk.Button(label='Magnifier (scale 1.5x via wlr-randr if available)')
+        mag.connect('clicked', lambda *_: spawn(
+            'sh -c "wlr-randr --output $(wlr-randr | head -1 | cut -d\" \" -f1) --scale 1.5"'))
+        pg.append(mag)
+        pages['Accessibility'] = pg
         # About
         pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         pg.set_margin_top(20); pg.set_margin_start(20)
-        pg.append(icon('veyrion', 96)); pg.append(Gtk.Label(label='VeyrionOS 0.3'))
+        pg.append(icon('veyrion', 96)); pg.append(Gtk.Label(label='VeyrionOS 0.4'))
         try: rel = open('/etc/os-release').read()
         except Exception: rel = ''
         pg.append(Gtk.Label(label=rel)); pages[tr('about')] = pg
-        groups = [(tr('personal'), [tr('appearance')]),
-                  (tr('connectivity'), [tr('network')]),
-                  (tr('system'), [tr('sound'), tr('about')])]
+        groups = [(tr('personal'), [tr('appearance'), 'Accessibility']),
+                  (tr('connectivity'), [tr('network'), 'Wi-Fi', 'Bluetooth']),
+                  (tr('system'), [tr('sound'), 'Power', tr('about')])]
         for gname, names in groups:
             hdr = Gtk.Label(label=gname); hdr.set_halign(Gtk.Align.START)
             hdr.set_margin_top(12); side.append(hdr)
@@ -479,6 +559,54 @@ class Settings(AppWin):
                 b.connect('clicked', lambda _b, n=name: self.stack.set_visible_child_name(n))
                 side.append(b)
         root.append(side); root.append(self.stack); w.set_child(root)
+
+    def wifi_scan(self):
+        try:
+            subprocess.run(['iwctl', 'station', 'wlan0', 'scan'],
+                           capture_output=True, timeout=8)
+            r = subprocess.run(['iwctl', 'station', 'wlan0', 'get-networks'],
+                               capture_output=True, text=True, timeout=8)
+            dev = subprocess.run(['iwctl', 'device', 'list'],
+                                 capture_output=True, text=True, timeout=8)
+            self.wifi_info.set_label((dev.stdout + r.stdout).strip()
+                                     or 'No Wi-Fi device detected')
+        except Exception as e:
+            self.wifi_info.set_label('Wi-Fi unavailable: ' + str(e))
+    def wifi_connect(self):
+        ssid = self.wifi_ssid.get_text().strip(); pw = self.wifi_pw.get_text()
+        if not ssid: return
+        spawn(['sh', '-c', 'iwctl --passphrase "$1" station wlan0 connect "$2"',
+               'sh', pw, ssid])
+        self.wifi_info.set_label('Connecting to ' + ssid + '…')
+    def bt_refresh(self):
+        try:
+            r = subprocess.run(['sh', '-c',
+                'bluetoothctl show 2>&1 | head -8; bluetoothctl devices 2>&1 | head -10'],
+                capture_output=True, text=True, timeout=10)
+            self.bt_info.set_label(r.stdout.strip() or 'No Bluetooth adapter')
+        except Exception as e:
+            self.bt_info.set_label('Bluetooth unavailable: ' + str(e))
+    def pwr_refresh(self):
+        try:
+            cap = open('/sys/class/power_supply/BAT0/capacity').read().strip()
+            st = open('/sys/class/power_supply/BAT0/status').read().strip()
+            self.pwr_info.set_label(f'Battery {cap}% ({st})')
+        except Exception:
+            self.pwr_info.set_label('AC power / no battery detected')
+    def a11y(self, key, on):
+        os.makedirs(f'{HOME}/.config/veyrion', exist_ok=True)
+        path = f'{HOME}/.config/veyrion/{key}'
+        if on:
+            open(path, 'w').write('1')
+        else:
+            try: os.unlink(path)
+            except Exception: pass
+        if key == 'large-text':
+            os.makedirs(f'{HOME}/.config/gtk-4.0', exist_ok=True)
+            with open(f'{HOME}/.config/gtk-4.0/settings.ini', 'a') as f:
+                f.write('[Settings]\ngtk-font-name=DejaVu Sans %d\n'
+                        % (14 if on else 11))
+        spawn('notify-send VeyrionOS "Accessibility setting saved; applies to new windows"')
     def refresh_net(self):
         try:
             r = subprocess.run(['ip', '-brief', 'addr'], capture_output=True, text=True, timeout=3)

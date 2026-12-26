@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Exec=veyrion-calendar
+Icon=calendar
+Categories=Utility;

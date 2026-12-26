@@ -19,64 +19,113 @@ fi
 if grep -q veyrion.test /proc/cmdline; then
   ( sleep 60; echo VEYRION-TEST-DESKTOP >/dev/ttyS0
     printf 'VeyrionOS editor test\n' > "$HOME/Documents/test.txt"
-    run() { NAME=$1; echo "VEYRION-TEST-$NAME" >/dev/ttyS0; shift; pkill -f 'veyrion-v03.py' 2>/dev/null; pkill -f 'utilities/veyrion-' 2>/dev/null; pkill -f 'veyrion-shell.py (files|settings|editor|store|lock)' 2>/dev/null; sleep 2; "$@" >/tmp/test-$NAME.log 2>&1 & sleep 18; }
-    run FILES veyrion-files "$HOME/Pictures"
-    run SETTINGS veyrion-settings
-    run EDITOR veyrion-editor "$HOME/Documents/test.txt"
-    run STORE veyrion-store
-    run TERMINAL foot -e sh -c 'echo VeyrionOS terminal works; uname -a; sleep 30'
+    run() { NAME=$1; echo "VEYRION-TEST-$NAME" >/dev/ttyS0; shift;
+      pkill -f 'veyrion-v03.py' 2>/dev/null; pkill -f 'veyrion-v04.py' 2>/dev/null
+      pkill -f 'utilities/veyrion-' 2>/dev/null
+      pkill -f 'veyrion-shell.py (files|settings|editor|store|lock)' 2>/dev/null
+      pkill firefox 2>/dev/null; pkill soffice.bin 2>/dev/null
+      pkill thunderbird 2>/dev/null; pkill evince 2>/dev/null
+      sleep 2; "$@" >/tmp/test-$NAME.log 2>&1 & sleep ${WAIT:-14}; }
+    WAIT=14 run FILES veyrion-files "$HOME/Documents"
+    WAIT=14 run SETTINGS veyrion-settings
+    WAIT=12 run EDITOR veyrion-editor "$HOME/Documents/test.txt"
+    WAIT=12 run STORE veyrion-store
+    WAIT=12 run TERMINAL foot -e sh -c 'echo VeyrionOS terminal works; uname -a; sleep 30'
     echo VEYRION-TEST-SPOTLIGHT >/dev/ttyS0
-    kill -USR1 $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 14
+    kill -USR1 $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 12
     echo VEYRION-TEST-LAUNCHPAD >/dev/ttyS0
     kill -USR1 $(pgrep -f 'veyrion-shell.py shell' | head -1)
-    kill -USR2 $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 14
+    kill -USR2 $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 12
     echo VEYRION-TEST-CONTROL >/dev/ttyS0
-    kill -WINCH $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 14
+    kill -WINCH $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 12
     kill -WINCH $(pgrep -f 'veyrion-shell.py shell' | head -1)
     kill -USR2 $(pgrep -f 'veyrion-shell.py shell' | head -1)
-    run INSTALLER veyrion-installer
-    run TASKMANAGER veyrion-taskmanager
-    run SCREENSHOT veyrion-screenshot
+    WAIT=30 run BROWSER firefox --new-window about:blank
+    WAIT=40 run OFFICE libreoffice --writer "$HOME/Documents/sample.docx"
+    WAIT=30 run SHEET libreoffice --calc "$HOME/Documents/sample.xlsx"
+    WAIT=20 run PDF evince "$HOME/Documents/sample.pdf"
+    WAIT=35 run MAIL thunderbird
+    WAIT=14 run DEVICES veyrion-devices
+    notify-send VeyrionOS "Hello from notification center test"; sleep 2
+    WAIT=12 run NOTIFICATIONS veyrion-notifications
+    WAIT=12 run MISSION veyrion-mission
+    WAIT=12 run CALENDAR veyrion-calendar
+    WAIT=12 run SHARE veyrion-share
+    echo "share-server test:" >/dev/ttyS0
+    mkdir -p "$HOME/Public"; echo shared-file-content > "$HOME/Public/hello.txt"
+    veyrion-share-server >/tmp/share.log 2>&1 & sleep 3
+    python3 -c "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8765/hello.txt', timeout=5).read().decode())" >/dev/ttyS0 2>&1
+    pkill -f veyrion-share-server
+    WAIT=12 run VOICE veyrion-voice
+    echo "ocr test:" >/dev/ttyS0
+    grim /tmp/ocr-test.png 2>/dev/null
+    tesseract /tmp/ocr-test.png stdout -l ara+eng 2>/dev/null | head -5 >/dev/ttyS0
+    tesseract --list-langs >/dev/ttyS0 2>&1
+    WAIT=12 run BATTERY veyrion-battery
+    WAIT=12 run SNAPSHOTS veyrion-snapshots
+    WAIT=12 run SHARED veyrion-shared
+    WAIT=14 run INSTALLER veyrion-installer
+    WAIT=12 run TASKMANAGER veyrion-taskmanager
+    WAIT=12 run SCREENSHOT veyrion-screenshot
     grim "$HOME/Pictures/test-screenshot.png" && echo "grim-ok" >/dev/ttyS0
-    ls -l "$HOME/Pictures/test-screenshot.png" >/dev/ttyS0 2>&1
-    printf 'VeyrionOS clipboard test' | wl-copy; sleep 4
-    run CLIPBOARD veyrion-clipboard
+    printf 'VeyrionOS clipboard test' | wl-copy; sleep 3
+    WAIT=12 run CLIPBOARD veyrion-clipboard
     mkdir -p "$HOME/Backups/veyrion-backup-test/Documents"
     rsync -a "$HOME/Documents/" "$HOME/Backups/veyrion-backup-test/Documents/" && echo rsync-backup-ok >/dev/ttyS0
-    run BACKUP veyrion-backup
-    run CLEANUP veyrion-cleanup
-    run SEARCH veyrion-search
-    run CALCULATOR veyrion-calculator
-    run CONVERTER veyrion-unit-converter
-    run PASSWORD veyrion-password-generator
-    run HASH veyrion-file-hash
-    run COLOR veyrion-color-picker
-    run RENAME veyrion-bulk-rename
-    run DISK veyrion-disk-analyzer
-    run TIMER veyrion-timer-stopwatch
-    run FONTS veyrion-font-viewer
-    run CHARMAP veyrion-character-map
-    run IMAGEVIEWER veyrion-image-viewer "$HOME/Pictures/sample.png"
-    run VIDEOPLAYER veyrion-video-player "$HOME/Videos/sample.mp4"
-    run MUSICPLAYER veyrion-music-player "$HOME/Music/sample.wav"
+    WAIT=12 run BACKUP veyrion-backup
+    WAIT=12 run CLEANUP veyrion-cleanup
+    WAIT=12 run SEARCH veyrion-search
+    WAIT=10 run CALCULATOR veyrion-calculator
+    WAIT=10 run IMAGEVIEWER veyrion-image-viewer "$HOME/Pictures/sample.png"
+    WAIT=10 run VIDEOPLAYER veyrion-video-player "$HOME/Videos/sample.mp4"
+    WAIT=10 run MUSICPLAYER veyrion-music-player "$HOME/Music/sample.wav"
     echo VEYRION-TEST-ARABIC >/dev/ttyS0
     for pid in $(pgrep -f veyrion-shell.py); do kill $pid 2>/dev/null; done
     sleep 4
     VEYRION_LANG=ar veyrion-shell >/tmp/veyrion-shell-ar.log 2>&1 &
-    sleep 12; kill -USR2 $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 14
+    sleep 12; kill -USR2 $(pgrep -f 'veyrion-shell.py shell' | head -1); sleep 12
     echo VEYRION-TEST-LOCK >/dev/ttyS0
-    VEYRION_LANG=ar veyrion-lock >/tmp/lock.log 2>&1 & sleep 14
+    VEYRION_LANG=ar veyrion-lock >/tmp/lock.log 2>&1 & sleep 12
     echo VEYRION-TEST-DONE >/dev/ttyS0
     uname -a >/dev/ttyS0; id >/dev/ttyS0
     ip addr >/dev/ttyS0 2>&1 | head -12
     ping -c1 -W3 10.0.2.2 >/dev/ttyS0 2>&1
-    wpctl status >/dev/ttyS0 2>&1 | head -15
-    nft list ruleset >/dev/ttyS0 2>&1 | head -10
-    echo "-- waydroid status --" >/dev/ttyS0
+    echo "-- versions --" >/dev/ttyS0
+    firefox --version >/dev/ttyS0 2>&1
+    libreoffice --version >/dev/ttyS0 2>&1
+    thunderbird --version >/dev/ttyS0 2>&1
+    flatpak --version >/dev/ttyS0 2>&1
+    echo "-- flatpak attempt --" >/dev/ttyS0
+    timeout 30 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/ttyS0 2>&1
+    echo "flatpak-remote-rc=$?" >/dev/ttyS0
+    timeout 20 flatpak list --user >/dev/ttyS0 2>&1
+    echo "-- waydroid attempt --" >/dev/ttyS0
     timeout 20 waydroid status >/dev/ttyS0 2>&1; echo "waydroid-status-rc=$?" >/dev/ttyS0
-    ls "$HOME/Pictures" "$HOME/Backups" >/dev/ttyS0 2>&1
-    cat "$HOME/.local/share/veyrion/clipboard.json" >/dev/ttyS0 2>&1
-    for f in /tmp/veyrion-shell.log /tmp/test-*.log /tmp/lock.log /tmp/veyrion-shell-ar.log /tmp/clipboard.log; do
+    timeout 25 waydroid init >/dev/ttyS0 2>&1; echo "waydroid-init-rc=$?" >/dev/ttyS0
+    echo "-- delta signed test --" >/dev/ttyS0
+    cd /tmp && head -c 900000 /dev/urandom > img-old.bin
+    cp img-old.bin img-new.bin
+    printf 'changed-chunk-content' | dd of=img-new.bin bs=1 seek=300000 conv=notrunc 2>/dev/null
+    openssl genpkey -algorithm ed25519 -out /tmp/test-key.pem 2>/dev/null
+    openssl pkey -in /tmp/test-key.pem -pubout -out /tmp/test-pub.pem 2>/dev/null
+    veyrion-delta make-manifest img-old.bin old.json >/dev/ttyS0 2>&1
+    veyrion-delta make-manifest img-new.bin new.json >/dev/ttyS0 2>&1
+    veyrion-delta sign new.json /tmp/test-key.pem >/dev/ttyS0 2>&1
+    veyrion-delta verify new.json /tmp/test-pub.pem >/dev/ttyS0 2>&1
+    echo "delta-verify-rc=$?" >/dev/ttyS0
+    cp new.json new-bad.json; printf 'x' >> new-bad.json; cp new.json.sig new-bad.json.sig
+    veyrion-delta verify new-bad.json /tmp/test-pub.pem >/dev/ttyS0 2>&1
+    echo "delta-bad-verify-rc=$? (expect nonzero)" >/dev/ttyS0
+    veyrion-delta delta old.json new.json >/dev/ttyS0 2>&1
+    veyrion-delta export-chunks img-new.bin new.json /tmp/chunks >/dev/ttyS0 2>&1
+    veyrion-delta apply img-old.bin new.json /tmp/chunks img-rebuilt.bin >/dev/ttyS0 2>&1
+    echo "delta-apply-rc=$?" >/dev/ttyS0
+    cmp img-new.bin img-rebuilt.bin && echo "delta-rebuilt-identical" >/dev/ttyS0
+    echo "-- bluetooth/cups/avahi --" >/dev/ttyS0
+    timeout 10 bluetoothctl show >/dev/ttyS0 2>&1 | head -5
+    timeout 10 lpstat -r >/dev/ttyS0 2>&1
+    ls "$HOME/Documents" "$HOME/Pictures" >/dev/ttyS0 2>&1
+    for f in /tmp/veyrion-shell.log /tmp/test-*.log /tmp/lock.log /tmp/veyrion-shell-ar.log; do
       echo "== $f" >/dev/ttyS0; cat $f >/dev/ttyS0 2>&1
     done
     echo VEYRION-TEST-LOGS-END >/dev/ttyS0

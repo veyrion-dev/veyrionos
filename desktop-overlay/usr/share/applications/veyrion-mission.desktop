@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Mission Control
+Exec=veyrion-mission
+Icon=mission
+Categories=Utility;

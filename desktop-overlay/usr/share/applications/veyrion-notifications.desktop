@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Notification Center
+Exec=veyrion-notifications
+Icon=notifications
+Categories=Utility;

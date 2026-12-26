@@ -101,3 +101,35 @@
   design-only. Network package install in QEMU still unproven.
 - Real hardware (E6540 hybrid GPU/Wi-Fi/suspend) untested;
   Secure Boot must stay off (unsigned ISO).
+
+## v0.4 (daily/office, QEMU-verified, E6540 untested)
+- 227 signed Alpine packages added (Firefox 161, LibreOffice 25.8
+  + Arabic lang, Thunderbird, Evince, Flatpak, BlueZ, CUPS,
+  Tesseract ara+eng, Orca, mpv...); rootfs 631 packages, ISO
+  ~892MiB. Packages were downloaded on the build host and installed
+  with `apk --no-network` (apk verifies signatures) because chroot
+  DNS does not work in the build cell. `oils-for-unix-binsh` had to
+  be excluded (conflicts with busybox-binsh as /bin/sh provider).
+- LibreOffice needs `/etc/ld-musl-x86_64.path` to include
+  `/usr/lib/libreoffice/program`; the file must be world-readable
+  (mode 644) or every dynamically linked program fails for the
+  desktop user with "Permission denied" loading libraries. Both
+  fixed and re-tested.
+- Flatpak is installed and `vpkg --from=flatpak` is wired, but
+  adding the Flathub remote failed in QEMU user-net (no working
+  DNS), so no Flatpak app install is proven yet.
+- Waydroid: `waydroid status` works; `waydroid init` needs root
+  and a ~1GB image download, not run in QEMU. No Android app proven.
+- Voice typing: recording works; no offline Arabic/English speech
+  recognition model is packaged yet (no whisper-cpp/vosk model in
+  Alpine). OCR (Tesseract ara+eng) is the working half.
+- Mission Control is an honest overview (running apps + workspace
+  switching via labwc keys), not a live window-thumbnail compositor
+  view. Phone link is LAN file sharing/upload, not KDE Connect.
+- Signed delta updates are a tested prototype with test keys only;
+  production A/B updates, Nix/Distrobox backends and Shared Layer
+  emulation remain unenabled. Shared Layer measurement: only
+  2.0MiB duplicate copies inside the apk rootfs.
+- Screenshot timing lags heavy apps (Firefox/LibreOffice/Thunderbird
+  under TCG); logs + in-guest actions confirm they ran.
+- Real E6540 hardware still untested; Secure Boot must stay off.

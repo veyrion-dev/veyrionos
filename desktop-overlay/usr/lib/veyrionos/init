@@ -14,7 +14,7 @@ chown ahmed:ahmed /run/user/1000; chmod 700 /run/user/1000
 chmod 666 /dev/ttyS0 2>/dev/null
 echo "0 2147483647" > /proc/sys/net/ipv4/ping_group_range 2>/dev/null
 hostname -F /etc/hostname 2>/dev/null || hostname veyrionos
-echo "VeyrionOS 0.3 starting desktop..."
+echo "VeyrionOS 0.4 starting desktop..."
 # Device manager + drivers (firmware is in /lib/firmware)
 udevd --daemon 2>/dev/null || /sbin/udevd --daemon 2>/dev/null
 udevadm trigger --action=add 2>/dev/null
@@ -37,6 +37,13 @@ ip link set lo up 2>/dev/null
 udhcpc -i eth0 -b -q -t 5 >/var/log/udhcpc.log 2>&1 &
 mkdir -p /var/lib/iwd
 iwd >/var/log/iwd.log 2>&1 &
+# v0.4 services: bluetooth, printing, LAN discovery, power events
+mkdir -p /var/lib/bluetooth /var/spool/cups /var/log/cups
+bluetoothd >/var/log/bluetooth.log 2>&1 &
+cupsd >/var/log/cupsd.log 2>&1 &
+avahi-daemon --daemonize --no-drop-root >/var/log/avahi.log 2>&1 &
+acpid >/var/log/acpid.log 2>&1 &
+upowerd >/var/log/upower.log 2>&1 &
 # Rescue console on tty2
 setsid sh -c 'exec getty -n -l /bin/sh 38400 tty2' &
 if grep -q 'veyrion.rescue' /proc/cmdline; then
@@ -67,8 +74,10 @@ if grep -q 'veyrion.installtest=' /proc/cmdline; then
   ENC=0; [ "$MODE" = "erase-enc" ] && { MODE=erase; ENC=1; }
   printf 'veyrion' > /tmp/.install-pw; chmod 600 /tmp/.install-pw
   echo "INSTALLTEST start mode=$MODE enc=$ENC" >/dev/ttyS0
+  PROFILE=office; grep -q 'veyrion.profile=daily' /proc/cmdline && PROFILE=daily
   /usr/lib/veyrionos/veyrion-install-engine --disk /dev/vda --mode "$MODE" \
-    --user ahmed --password-file /tmp/.install-pw --encrypt $ENC >/dev/ttyS0 2>&1
+    --user ahmed --password-file /tmp/.install-pw --encrypt $ENC \
+    --profile $PROFILE >/dev/ttyS0 2>&1
   echo "INSTALLTEST rc=$?" >/dev/ttyS0
   lsblk -f >/dev/ttyS0 2>&1
   sync; poweroff -f

@@ -151,3 +151,46 @@ qemu-system-x86_64 -m 512 -kernel out/vmlinuz -initrd out/initrd.img \
 - ISO ‏441MiB تقريبًا، إقلاع BIOS وUEFI مُختبَر في QEMU، وكل
   التطبيقات فُتحت بإجراء حقيقي وصُوّرت مرتين دون tracebacks.
   غير مُختبَر على Dell E6540 الحقيقي بعد؛ Secure Boot يجب إيقافه.
+
+## الإصدار 0.4 / Version 0.4 (daily/office)
+
+- **تطبيقات يومية ومكتبية حقيقية / Real daily & office apps** from
+  signed Alpine apk packages: Firefox, LibreOffice (Writer/Calc/
+  Impress, Arabic language pack), Thunderbird mail/calendar, Evince
+  PDF viewer, mpv, Xarchiver, CUPS printing, BlueZ Bluetooth, Avahi
+  LAN discovery, Tesseract OCR (Arabic+English), Orca screen reader.
+  Sample `sample.docx`/`sample.xlsx`/`sample.pdf` in Documents.
+  ISO grew to ~892MiB because of these apps.
+- **إعدادات / Settings:** Wi-Fi page (iwd scan/connect), Bluetooth,
+  Power & brightness, Accessibility (large text, high contrast,
+  reduce transparency, Orca, magnifier). Control Center gains Wi-Fi,
+  brightness, battery and shortcuts; clicking the clock opens the
+  Notification Center (mako history).
+- **تطبيقات Veyrion جديدة / New Veyrion apps:** Device Manager +
+  troubleshooters, Mission Control overview (running apps +
+  workspaces), Calendar (local events + ICS export), LAN Sharing &
+  Phone upload (`~/Public` over local HTTP, user-started only),
+  Voice Typing & OCR (recording + Tesseract; offline speech
+  recognition model not packaged yet), Battery Saver, System
+  Snapshots (also taken automatically by `vpkg update`), Shared
+  Layer duplication report.
+- **المثبّت / Installer profiles:** Daily (browser/media/utilities,
+  office packages removed) and Office (Daily + LibreOffice +
+  Thunderbird) selectable in the installer.
+- **Flatpak:** package + `vpkg install --from=flatpak` backend wired
+  (Flathub user remote); installing a Flatpak app still needs real
+  network/DNS, unproven in QEMU user-net. Waydroid still needs
+  `waydroid init` with root + ~1GB download; no Android app proven.
+- **تحديثات Delta موقعة (نموذج) / Signed delta prototype:**
+  `veyrion-delta` chunk manifest + ed25519 signature (test keys
+  only), verified in QEMU including rejecting a tampered manifest
+  and rebuilding an identical image from changed chunks only.
+  Production A/B updates are not enabled yet.
+- **Shared Layer measured:** scanning `/usr/lib`+`/usr/share`
+  (>=64KiB files, 1706MiB) found only 4 duplicate copies /
+  2.0MiB reclaimable inside the apk rootfs — shared libraries are
+  already shared; real duplication would come from other sources
+  (Flatpak runtimes etc.), which the report tool measures live.
+- Build: `./build-v04.sh` (needs `downloads/apk-cache-v04/` signed
+  .apk cache). QEMU app gate run twice, ISO BIOS+UEFI boot tested.
+  Not yet tested on the real Dell E6540; Secure Boot must stay off.

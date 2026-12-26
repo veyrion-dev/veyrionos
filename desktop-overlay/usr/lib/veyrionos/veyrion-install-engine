@@ -4,7 +4,7 @@
 # existing partitions untouched). Optional LUKS2 root encryption.
 # Safety: refuses the live-medium disk and non-disk targets.
 set -eu
-DISK=""; MODE=""; USERNAME="ahmed"; PWFILE=""; ENCRYPT=0
+DISK=""; MODE=""; USERNAME="ahmed"; PWFILE=""; ENCRYPT=0; PROFILE=office
 while [ $# -gt 0 ]; do
   case "$1" in
     --disk) DISK=$2; shift 2;;
@@ -12,6 +12,7 @@ while [ $# -gt 0 ]; do
     --user) USERNAME=$2; shift 2;;
     --password-file) PWFILE=$2; shift 2;;
     --encrypt) ENCRYPT=$2; shift 2;;
+    --profile) PROFILE=$2; shift 2;;
     *) echo "unknown arg $1"; exit 2;;
   esac
 done
@@ -107,6 +108,17 @@ chroot "$T" /bin/sh -c "
   ln -sf /usr/lib/veyrionos/init /sbin/init
 "
 printf '%s:%s\n' "$USERNAME" "$PW" | chroot "$T" chpasswd
+# Installer profile (v0.4): Daily = browser/media/utilities, lighter;
+# Office = Daily + LibreOffice + Thunderbird mail/calendar.
+echo "$PROFILE" > "$T/etc/veyrion-profile"
+if [ "$PROFILE" = daily ]; then
+  log "Daily profile: removing office-only packages"
+  chroot "$T" /sbin/apk del --no-network libreoffice thunderbird >/dev/null 2>&1 || true
+  rm -f "$T/usr/share/applications/veyrion-office.desktop" \
+        "$T/usr/share/applications/veyrion-mail.desktop"
+else
+  log "Office profile: LibreOffice + Thunderbird included"
+fi
 # session user follows the installed account
 sed -i "s|su ahmed|su $USERNAME|g; s|/home/ahmed|/home/$USERNAME|g; s|chown ahmed:ahmed|chown $USERNAME:$USERNAME|g" \
   "$T/usr/lib/veyrionos/init" "$T/usr/lib/veyrionos/session" 2>/dev/null || true
@@ -154,4 +166,4 @@ sync
 umount "$T/boot/efi" "$T"
 [ "$ENCRYPT" = 1 ] && cryptsetup close veyrion-root
 rm -f "$PWFILE"
-log "DONE: VeyrionOS installed on $DISK (mode=$MODE encrypt=$ENCRYPT root=$ROOT_UUID)"
+log "DONE: VeyrionOS installed on $DISK (mode=$MODE profile=$PROFILE encrypt=$ENCRYPT root=$ROOT_UUID)"
