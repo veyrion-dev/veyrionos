@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Analyzer
+Name[ar]=محلل مساحة القرص
+Comment=Veyrion Utilities
+Exec=veyrion-disk-analyzer
+Icon=veyrion-disk-analyzer
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

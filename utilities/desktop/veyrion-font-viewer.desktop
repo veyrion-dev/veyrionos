@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Font Viewer
+Name[ar]=عارض الخطوط
+Comment=Veyrion Utilities
+Exec=veyrion-font-viewer
+Icon=veyrion-font-viewer
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

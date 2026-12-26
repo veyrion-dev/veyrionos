@@ -41,3 +41,30 @@ no GUI, no Wi-Fi, no user account, no updates. Proves the base boots.
 2. Installer safety: partitioning/dual-boot must never eat user data.
 3. Browser and security update speed: a daily system lives or dies by it.
 4. Signing/hosting infrastructure kept at zero cost to Ahmed.
+
+## Core bundle approved by Ahmed (2026-12-26)
+On top of the planned v0.3 work, Ahmed approved adding the whole core
+bundle from the gap list: mature store (screenshots, ratings, app
+updates), system snapshots/restore, automatic user backups,
+accessibility (screen reader, magnifier, high contrast, on-screen
+keyboard), screenshot/screen recording tool, clipboard history, and a
+recovery mode from the boot menu. Sequenced into v0.2.x/v0.3 by
+dependency; each passes the app crash gate before delivery.
+
+## Windows-inspired features chosen by Ahmed (2026-12-26)
+From the Windows gap list Ahmed chose: 1 Task Manager, 2 Snap
+Layouts, 3 automatic disk cleanup (Storage Sense-like), 4 Device
+Manager + troubleshooters, 5 Arabic/English voice typing, 6 Phone
+Link-like mobile integration, 9 indexed instant search, 10 thumbnail
+previews, 11 smart battery saver, 12 easy LAN file/printer sharing,
+14 PowerToys-like utilities (color picker, bulk rename, OCR from
+image). Sequenced into v0.2.x/v0.3 with the app crash gate.
+
+## Veyrion Utilities (Ahmed, 2026-12-26)
+Ahmed asked for the standard utility tools any OS needs. Building as a
+separate Python+GTK4 pack: calculator, unit converter, password
+generator, file checksum, color picker, bulk rename, disk usage
+analyzer, timer/stopwatch, font viewer, character map. Logic-tested;
+integrated into the desktop/store after v0.2 delivery.
+Ahmed added built-in media apps to the pack (2026-12-26): image
+viewer, video player, and music player.

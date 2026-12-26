@@ -85,3 +85,46 @@ qemu-system-x86_64 -m 512 -kernel out/vmlinuz -initrd out/initrd.img \
 - v0.2: واجهة رسومية قريبة من تجربة macOS (انظر `DESKTOP-DESIGN.md`).
 - لاحقًا: تثبيت على القرص، مدير حزم، Wi-Fi، عربي كامل.
   Later: disk install, package manager, Wi-Fi, full Arabic support.
+
+## الإصدار 0.2 / Version 0.2 (live desktop)
+
+- ISO يقلع مباشرة إلى **جلسة حية كاملة من الذاكرة** دون تثبيت ودون لمس
+  القرص: اختر **“Try VeyrionOS 0.2 (live desktop, no install)”** من قائمة
+  GRUB، أو **“VeyrionOS 0.2 Rescue terminal (live)”** للطرفية الاحتياطية.
+  المثبّت يأتي في v0.3 كأيقونة داخل الجلسة الحية.
+  The ISO boots a full live desktop from RAM without installing or
+  touching the disk. The installer arrives in v0.3 as an icon in the
+  live session.
+- سطح مكتب Wayland (labwc/wlroots + Mesa + seatd + PipeWire) فوق قاعدة
+  Alpine apk/musl موقعة الحزم (321 حزمة)، وواجهة Veyrion من كتابتنا
+  (Python+GTK4+layer-shell): شريط قوائم زجاجي بشعار V الرسمي، Dock
+  بتكبير عند الوقوف، Spotlight، Launchpad، مركز تحكم، Files، Settings،
+  محرر نصوص، Terminal (foot)، متجر/`vpkg` فوق apk، قفل شاشة، عربي/إنجليزي.
+- المستخدم `ahmed` وكلمة السر المؤقتة `veyrion` (غيّرها فورًا بـ`passwd`
+  عند أي استخدام حقيقي؛ root مقفل). جدار nftables يمنع الوارد افتراضيًا،
+  ولا Telemetry.
+  User `ahmed`, temporary password `veyrion` (change it with `passwd`);
+  root is locked. nftables denies incoming by default; no telemetry.
+- النواة أعيد تجميعها: i915/radeon/amdgpu-SI، Wi-Fi (iwlwifi/ath9k/
+  b43/brcmfmac + firmware)، HDA audio، Dell laptop/WMI، MMC، NVMe،
+  binder/binderfs/PSI/namespaces/cgroups (تجهيز Waydroid فقط؛ Waydroid
+  نفسه وFlatpak/Nix/Distrobox ليست في 0.2).
+- البناء: `./build-v02.sh` يخرج `out/veyrionos-0.2-x86_64.iso`.
+  Rust معتمد للأجزاء الحساسة من v0.3 (المثبّت، التحديثات الموقعة A/B،
+  محرك vpkg) والواجهة تبقى Python+GTK.
+
+## الإصدار 0.2.1 / Version 0.2.1 (visual polish)
+
+- أيقونات مرسومة حقيقية لكل تطبيق (مجلد، شبكة تطبيقات، طرفية، ورقة وقلم،
+  حقيبة متجر، تروس إعدادات، سلة مهملات) بدل الحروف، بأسلوب زجاجي موحد.
+- شريط قوائم شفاف رفيع، Dock زجاجي عريض بحواف دائرية كبيرة وتكبير عند
+  الوقوف مع الجيران وحركة نابضة عند الفتح ونقاط تشغيل، حوارات داكنة
+  دائرية (Spotlight/Launchpad/مركز التحكم)، خلفية أغنى بتدرجات متداخلة،
+  أزرار traffic-light برموز عند الوقوف، ظلال أعمق.
+- من بحث شكل macOS الداخلي (`MACOS-REFERENCE.md`) دون نسخ أصول Apple:
+  إعداد زجاج واضح/ملون في المظهر، تجميع أقسام الإعدادات
+  (شخصي/اتصال/نظام)، ومعاينة سريعة للملفات في Files.
+- واجهة عربية RTL كاملة عند الإقلاع بـ`veyrion.lang=ar`.
+- البناء: `./build-v021.sh` (يعيد استخدام نواة وجذر v0.2) يخرج
+  `out/veyrionos-0.2.1-x86_64.iso`. اختُبر في QEMU مرتين كاملتين بصفر
+  tracebacks، وإقلاع ISO BIOS وUEFI، دون رفع على GitHub بعد.

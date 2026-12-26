@@ -29,3 +29,32 @@ again. When finished, upload the distro to GitHub.
   SHA256SUMS, never as a repo file. No secrets, no device identifiers.
 - README states exactly what the release is and is not; GPL compliance.
 - Verify repo/release links and asset sizes/hashes after upload.
+
+## App crash gate (Ahmed, 2026-12-26)
+While building, verify apps do not crash or fail to run. Before delivery,
+launch every app/feature in the graphical QEMU session one by one,
+perform a real action inside each (open a folder, change a setting,
+type and save text, search/install a package, run a terminal command),
+screenshot each, scan session logs for crashes/tracebacks, fix and
+retest any failure, then rerun the whole set a second time. The report
+states per app what was tried and any crash found and fixed.
+
+## Hardware coverage with one laptop (Ahmed, 2026-12-26)
+Ahmed has only his E6540, so coverage comes from layers, not one
+device: QEMU hardware matrix (BIOS/UEFI, virtio/Bochs/QXL graphics,
+varied RAM/resolutions/storage), broad built-in kernel drivers plus
+firmware, ACPI/UEFI standards compliance, CI boot tests per release,
+safe-graphics fallback boot option, installer hardware check, opt-in
+anonymous hardware reports from beta testers, a public certified-
+hardware list, and community testing rounds before stable. No claim of
+"works on all devices" — only tested classes, honestly listed.
+
+## Standards commitment (Ahmed, 2026-12-26)
+VeyrionOS commits to well-known standards: UEFI/BIOS boot, ACPI,
+AHCI/NVMe storage, USB xHCI, Intel HDA audio, DRM/KMS graphics,
+standard networking. Minimum spec target: x86_64, 4 GB RAM (2 GB
+light), 20 GB storage, KMS-capable graphics. A standards-compliant
+device meeting the minimum should boot and run the core system;
+full feature support (Wi-Fi, hybrid GPU, suspend, fingerprint) still
+depends on specific drivers/firmware and firmware quality, and is
+reported honestly per device class.

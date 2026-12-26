@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Files
+Exec=veyrion-files
+Icon=files
+Type=Application
+Categories=System;FileManager;

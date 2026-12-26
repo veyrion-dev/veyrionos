@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Unit Converter
+Name[ar]=محول الوحدات
+Comment=Veyrion Utilities
+Exec=veyrion-unit-converter
+Icon=veyrion-unit-converter
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

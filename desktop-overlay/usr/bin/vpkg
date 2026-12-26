@@ -1,0 +1,21 @@
+#!/bin/sh
+# vpkg - VeyrionOS package tool (switchable sources; apk backend live in 0.2)
+set -eu
+cmd=${1:-help}; shift || true
+case "$cmd" in
+  search) exec apk search "$@" ;;
+  featured) printf '%s\n' firefox chromium libreoffice vlc gimp inkscape code-oss ;;
+  install)
+    src=veyrion
+    for a in "$@"; do case "$a" in --from=*) src=${a#--from=};; esac; done
+    pkgs=$(printf '%s\n' "$@" | grep -v '^--from=' || true)
+    case "$src" in
+      veyrion|apk) exec apk add $pkgs ;;
+      *) echo "vpkg: source '$src' is designed but not enabled in v0.2 (flatpak/nix/distrobox/android land later)" >&2; exit 2 ;;
+    esac ;;
+  remove) exec apk del "$@" ;;
+  update) apk update && apk upgrade ;;
+  list) exec apk info ;;
+  sources) echo "veyrion (apk, active)  flatpak (planned)  nix (planned)  distrobox:debian/arch/fedora (planned)  android:waydroid (planned)" ;;
+  *) echo "usage: vpkg search|install [--from=SOURCE]|remove|update|list|sources [packages]";;
+esac

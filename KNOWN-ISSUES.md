@@ -36,3 +36,47 @@
   touchpad gestures, battery drain, dual-boot clock (RTC UTC vs local).
 
 - Fixed after first delivery check: VGA console overlapped the figlet banner lines; replaced with a clean boxed banner, rebuilt ISO, re-ran direct/BIOS/UEFI QEMU tests (all pass) and re-shot the graphical boot.
+
+## v0.2 (live desktop) - fixed during build
+- Kernel config parents iteratively added (SOUND, DMI, RFKILL, Dell menu,
+  etc.); ASHMEM does not exist in Linux 6.18 (memfd replaces it).
+  Final: 279 requested options, 0 unsatisfied, 174 modules, 0 warnings.
+- Initramfs lacked /proc,/sys,/dev; overlay files were mode 770 so user
+  ahmed could not exec the session; FILE_LOCKING was missing so Wayland
+  lockfiles all failed and labwc could not open its socket;
+  gtk4-layer-shell needs LD_PRELOAD; shell was started twice (labwc
+  autostart + startup script); lock screen used a non-existent
+  PasswordEntry placeholder API; ping needed ping_group_range.
+  All fixed and re-tested: full app set (Files, Settings, Editor, Store,
+  Terminal, Spotlight, Launchpad, Control Center, Lock) run twice in
+  QEMU with screenshots, 0 tracebacks in both runs.
+- QEMU: DHCP + ping work; PipeWire/WirePlumber start and wpctl lists
+  clients; apk DNS failed inside QEMU user-net in this environment, so
+  live package install from the network is unproven here (vpkg search/
+  install/remove are wired to apk; the rootfs itself was built from
+  signature-verified Alpine packages).
+- Not yet proven: real E6540 hardware (i915+AMD hybrid, Wi-Fi card still
+  unidentified, suspend, battery, touchpad), Waydroid, Flatpak/Nix/
+  Distrobox backends, Mission Control overview, Secure Boot (must stay
+  off), installer (v0.3). Temporary password `veyrion` must be changed.
+
+## v0.2.1 (visual polish) - fixed during build
+- Letter icons replaced with drawn SVG icons expressing each app;
+  transparent thin menu bar, wide glass Dock (magnification with
+  neighbours, launch bounce, running dots), dark rounded panels,
+  richer layered wallpaper, traffic-light hover symbols (XBM),
+  Clear/Tinted glass setting, grouped Settings sidebar, Files quick
+  preview pane, Arabic RTL boot via `veyrion.lang=ar`.
+- Found and fixed while testing: dock window opaque full-width bar
+  (transparent window class), home directory owned by root breaking
+  caches, SIGALRM invalid for GLib unix signals (Control Center now
+  SIGWINCH), shell single-instance id blocking the Arabic shell.
+- Verified: two full QEMU app runs (Files, Settings, Editor, Store,
+  Terminal, Spotlight, Launchpad, Control Center, Arabic, Lock),
+  0 tracebacks both runs, screenshots inspected; ISO BIOS and UEFI
+  boots reach the new desktop; Arabic RTL desktop screenshot taken.
+  Dock hover magnification is implemented; QEMU mouse-move capture did
+  not conclusively show the enlarged state. True backdrop blur is not
+  available in labwc, so glass is simulated with translucency,
+  gradients, borders and shadows. Not uploaded to GitHub (paused by
+  Ahmed). E6540 real hardware still untested.

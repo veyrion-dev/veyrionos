@@ -1,0 +1,2 @@
+#!/bin/sh
+LD_PRELOAD=/usr/lib/libgtk4-layer-shell.so.0 exec python3 /usr/lib/veyrionos/veyrion-shell.py lock "$@"

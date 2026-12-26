@@ -1,0 +1,17 @@
+#!/bin/sh
+export HOME=/home/ahmed USER=ahmed LOGNAME=ahmed
+export XDG_RUNTIME_DIR=/run/user/1000
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=VeyrionOS
+export LANG=en_US.UTF-8
+grep -q 'veyrion.lang=ar' /proc/cmdline && export VEYRION_LANG=ar LANG=ar_EG.UTF-8
+mkdir -p "$XDG_RUNTIME_DIR" "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads" "$HOME/Pictures"
+chmod 700 "$XDG_RUNTIME_DIR"
+cd "$HOME"
+echo "session: id=$(id) XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR $(ls -ld $XDG_RUNTIME_DIR)" >/dev/ttyS0 2>/dev/null
+ls -l /dev/dri /run/seatd.sock >/dev/ttyS0 2>&1
+exec dbus-run-session -- sh -c '
+  pipewire >/tmp/pipewire.log 2>&1 &
+  sleep 1
+  wireplumber >/tmp/wireplumber.log 2>&1 &
+  exec labwc -C /home/ahmed/.config/labwc -s /usr/lib/veyrionos/startup
+'

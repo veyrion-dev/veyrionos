@@ -40,3 +40,42 @@ page, Arabic install guide, GPL compliance, issue tracker.
 ## Explicitly not promised
 Apple assets/branding, native Windows/Android apps, kernel anti-cheat
 games (Valorant/Fortnite class), modern AAA gaming on the E6540.
+
+## Language architecture (approved by Ahmed, 2026-12-26)
+- C: kernel, BusyBox, drivers, Mesa/Wayland/labwc (upstream, built from source).
+- Shell: init and build/session scripts.
+- Python + GTK: Veyrion shell UI (menu bar, Dock, Spotlight), Files,
+  Settings, Editor, Store UI; fast iteration on the macOS-like look.
+- Rust: security-critical core from v0.3 — installer (partitioning),
+  signed A/B update engine and signature verification, `vpkg` engine,
+  privileged network/security helpers, and a future own init/service
+  manager. Memory safety and small static musl binaries; the Python UI
+  calls these engines.
+- Dart/Flutter: Ahmed's apps (Sarfti, Makhba) in the Veyrion store,
+  not the system itself.
+
+## Live session (Ahmed, 2026-12-26)
+Every ISO boots into a full live desktop from RAM so users can explore
+before installing, like other distributions: "Try VeyrionOS" in the boot
+menu, no disk changes, terminal rescue option kept. From v0.3 the
+installer appears as an icon inside the live session; installing is
+always an explicit choice, never the default boot path.
+
+## Installer simplicity (Ahmed, 2026-12-26)
+The v0.3 Rust installer must be simple for any user: a few screens in
+Arabic/English, safe defaults, automatic detection of Windows with a
+one-choice dual-boot option, a clearly warned erase-disk option,
+user/password, auto timezone/keyboard, one encryption toggle, plain
+progress, no partitioning jargon, advanced options hidden behind an
+explicit button, backup reminder before any disk change, and a hardware
+summary carried over from the live session. Recommended path = one
+choice and install.
+
+## v0.2 status (2026-12-26)
+Built and QEMU-verified locally (not published): live desktop ISO
+(~400 MiB), kernel 279/279 requested options, 174 modules, Alpine
+apk/musl rootfs (321 signed packages), own GTK4 shell/apps, app set
+run twice with screenshots and 0 tracebacks, ISO BIOS+UEFI live
+desktop screenshots pass. Rust for sensitive parts from v0.3;
+installer icon inside live session in v0.3. Real E6540/Wi-Fi/Waydroid
+still unproven. See KNOWN-ISSUES.md v0.2 section.

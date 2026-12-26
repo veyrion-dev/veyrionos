@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Settings
+Exec=veyrion-settings
+Icon=settings
+Type=Application
+Categories=Settings;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Character Map
+Name[ar]=خريطة الرموز
+Comment=Veyrion Utilities
+Exec=veyrion-character-map
+Icon=veyrion-character-map
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

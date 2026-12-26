@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=File Hash
+Name[ar]=بصمة الملفات
+Comment=Veyrion Utilities
+Exec=veyrion-file-hash
+Icon=veyrion-file-hash
+Terminal=false
+Categories=Utility;
+X-VeyrionOS-Utility=true

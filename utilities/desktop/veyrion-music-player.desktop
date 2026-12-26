@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Music Player
+Name[ar]=مشغل الموسيقى
+Comment=Veyrion Utilities
+Exec=veyrion-music-player
+Icon=veyrion-music-player
+Terminal=false
+Categories=AudioVideo;Utility;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/x-wav;
+X-VeyrionOS-Utility=true

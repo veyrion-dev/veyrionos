@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Text Editor
+Exec=veyrion-editor
+Icon=editor
+Type=Application
+Categories=Utility;TextEditor;

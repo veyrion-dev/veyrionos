@@ -1,0 +1,37 @@
+#!/bin/sh
+# VeyrionOS live initramfs: find rootfs.squashfs, overlay tmpfs, switch_root
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mkdir -p /proc /sys /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mount -t devtmpfs dev /dev
+mkdir -p /media /lower /upper /work /newroot
+echo "VeyrionOS 0.2 live boot"
+if grep -q 'veyrion.rescue' /proc/cmdline; then
+  echo "Rescue shell (initramfs). Desktop image not mounted."
+  exec sh
+fi
+found=""
+for dev in /dev/sr0 /dev/sr1 /dev/vda /dev/vdb /dev/sda /dev/sdb /dev/sdc /dev/nvme0n1; do
+  [ -b "$dev" ] || continue
+  for part in "$dev" ${dev}1 ${dev}2 ${dev}p1 ${dev}p2; do
+    [ -b "$part" ] || continue
+    if mount -o ro "$part" /media 2>/dev/null; then
+      if [ -f /media/veyrionos/rootfs.squashfs ]; then found=$part; break 2; fi
+      umount /media
+    fi
+  done
+done
+if [ -z "$found" ]; then
+  echo "ERROR: veyrionos/rootfs.squashfs not found on any device. Dropping to shell."
+  exec sh
+fi
+echo "Found system image on $found"
+mount -t squashfs -o ro /media/veyrionos/rootfs.squashfs /lower || { echo "squashfs mount failed"; exec sh; }
+mount -t tmpfs -o size=75% tmpfs /upper
+mkdir -p /upper/upper /upper/work
+mount -t overlay overlay -o lowerdir=/lower,upperdir=/upper/upper,workdir=/upper/work /newroot || { echo "overlay mount failed"; exec sh; }
+mkdir -p /newroot/media
+mount --move /media /newroot/media 2>/dev/null
+exec switch_root /newroot /sbin/init
+echo "switch_root failed"; exec sh
