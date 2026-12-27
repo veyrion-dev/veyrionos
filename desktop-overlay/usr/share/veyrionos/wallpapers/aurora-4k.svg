@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0ea5e9"/><stop offset=".55" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ec4899"/>
+</linearGradient><radialGradient id="glow" cx=".78" cy=".18" r=".55">
+<stop offset="0" stop-color="#ffffff" stop-opacity=".55"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+</radialGradient></defs>
+<rect width="3840" height="2160" fill="url(#g)"/><rect width="3840" height="2160" fill="url(#glow)"/>
+<path d="M0 1200 C900 1000 1500 1500 2400 1250 C3100 1050 3600 1300 3840 1200 L3840 2160 L0 2160 Z" fill="#ffffff" opacity="0.16"/><path d="M0 1380 C900 1160 1500 1620 2400 1400 C3100 1190 3600 1420 3840 1330 L3840 2160 L0 2160 Z" fill="#ffffff" opacity="0.13"/><path d="M0 1560 C900 1320 1500 1740 2400 1550 C3100 1330 3600 1540 3840 1460 L3840 2160 L0 2160 Z" fill="#ffffff" opacity="0.1"/><path d="M0 1740 C900 1480 1500 1860 2400 1700 C3100 1470 3600 1660 3840 1590 L3840 2160 L0 2160 Z" fill="#ffffff" opacity="0.07"/>
+<path d="M1520 680 L1920 1480 L2320 680 L2120 680 L1920 1120 L1720 680 Z" fill="#ffffff" opacity=".30"/>
+<circle cx="1920" cy="560" r="46" fill="#ffffff" opacity=".9"/>
+</svg>

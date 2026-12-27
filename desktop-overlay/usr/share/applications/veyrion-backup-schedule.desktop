@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Scheduled Backup
+Exec=veyrion-backup-schedule
+Icon=backup
+Categories=Utility;

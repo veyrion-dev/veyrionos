@@ -179,3 +179,24 @@ could not exec sh (/bin not bound); podman "Cgroups v1 not supported"
 (no cgroup2 mount in init).
 Still not proven: real E6540 hardware, Waydroid Android app, Debian
 container apps, production signing keys, Arabic dictation quality.
+
+## v0.5.1 (desktop gaps vs KDE/GNOME) — see DESKTOP-GAPS.md
+- Added: separate Bluetooth/sound menu-bar icons with live state,
+  V-logo system menu, per-app File/Edit/View/Window/Help menus,
+  editable keyboard shortcuts UI (writes user rc.xml, next login),
+  night light + scheduled dark mode, 6 selectable wallpapers,
+  settings search, always-on-top/omnipresent/workspace keybinds,
+  hot corners (toggleable), Launchpad recent/favorites, lock-screen
+  notification history, scheduled-backup UI, clearer permissions UI,
+  local Arabic/English assistant (typed commands proven; voice needs
+  whisper model download + real microphone, not Siri).
+- Still limits: no desktop widgets/plasmoids, no KDE Activities,
+  no session restore, no full phone link (LAN sharing only), no
+  scheduled Do Not Disturb UI, multi-monitor/HDR/ICC unproven,
+  no built-in remote desktop, no downloadable themes. Hot corners
+  and night overlay are layer-shell surfaces; pointer behaviour on
+  real hardware untested. Wallpaper/shortcut changes apply at next
+  login. E6540 real hardware still untested.
+- Themes/wallpapers: 6 full themes + 6 own 3840x2160 SVG wallpapers
+  (gradients/waves/Arabic geometry/glass), preview + instant saved
+  switching from Settings, proven by QEMU screenshots per theme.

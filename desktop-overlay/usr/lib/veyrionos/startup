@@ -5,9 +5,10 @@ if [ -f "$HOME/.config/veyrion/first-login" ]; then
 fi
 mako >/tmp/mako.log 2>&1 &
 python3 /usr/lib/veyrionos/clipboard-daemon.py >/tmp/clipboard.log 2>&1 &
-if [ -f "$HOME/.config/veyrion/backup-dest" ]; then
+FREQ=$(cat "$HOME/.config/veyrion/backup-freq" 2>/dev/null || echo daily)
+if [ "$FREQ" != "off" ] && [ -f "$HOME/.config/veyrion/backup-dest" ]; then
   LAST="$HOME/.cache/veyrion-last-backup"
-  if [ ! -f "$LAST" ] || [ $(( $(date +%s) - $(cat "$LAST" 2>/dev/null || echo 0) )) -gt 86400 ]; then
+  if [ ! -f "$LAST" ] || [ $(( $(date +%s) - $(cat "$LAST" 2>/dev/null || echo 0) )) -gt $([ "$FREQ" = weekly ] && echo 604800 || echo 86400) ]; then
     ( DEST=$(cat "$HOME/.config/veyrion/backup-dest")
       SNAP="$DEST/veyrion-backup-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$SNAP"
       for d in Documents Desktop Pictures; do
@@ -23,7 +24,7 @@ if grep -q veyrion.test /proc/cmdline; then
   ( sleep 60; echo VEYRION-TEST-DESKTOP >/dev/ttyS0
     printf 'VeyrionOS editor test\n' > "$HOME/Documents/test.txt"
     run() { NAME=$1; echo "VEYRION-TEST-$NAME" >/dev/ttyS0; shift;
-      pkill -f 'veyrion-v03.py' 2>/dev/null; pkill -f 'veyrion-v04.py' 2>/dev/null
+      pkill -f 'veyrion-v03.py' 2>/dev/null; pkill -f 'veyrion-v04.py' 2>/dev/null; pkill -f 'veyrion-v05.py' 2>/dev/null; pkill -f 'veyrion-v051.py' 2>/dev/null
       pkill -f 'utilities/veyrion-' 2>/dev/null
       pkill -f 'veyrion-shell.py (files|settings|editor|store|lock)' 2>/dev/null
       pkill firefox 2>/dev/null; pkill soffice.bin 2>/dev/null
@@ -103,6 +104,30 @@ if grep -q veyrion.test /proc/cmdline; then
     WAIT=10 run IMAGEVIEWER veyrion-image-viewer "$HOME/Pictures/sample.png"
     WAIT=10 run VIDEOPLAYER veyrion-video-player "$HOME/Videos/sample.mp4"
     WAIT=10 run MUSICPLAYER veyrion-music-player "$HOME/Music/sample.wav"
+    WAIT=12 run VMENU sh -c 'kill -USR1 $(pgrep -f "veyrion-shell.py shell" | head -1); sleep 1; kill -USR1 $(pgrep -f "veyrion-shell.py shell" | head -1); veyrion-shortcuts'
+    WAIT=12 run SHORTCUTS veyrion-shortcuts
+    WAIT=12 run WALLPAPERS veyrion-wallpapers
+    WAIT=12 run NIGHTLIGHT veyrion-nightlight
+    echo "assistant test:" >/dev/ttyS0
+    python3 /usr/lib/veyrionos/veyrion-v051.py assistant افتح الحاسبة >/dev/ttyS0 2>&1; sleep 3; pkill -f veyrion-calculator
+    WAIT=12 run ASSISTANT veyrion-assistant
+    WAIT=12 run BACKUPSCHED veyrion-backup-schedule
+    WAIT=12 run PERMCLEAR veyrion-permissions-v051
+    echo "menubar state:" >/dev/ttyS0
+    timeout 10 bluetoothctl show >/dev/ttyS0 2>&1 | head -4
+    timeout 10 wpctl get-volume @DEFAULT_AUDIO_SINK@ >/dev/ttyS0 2>&1
+    ls /usr/share/veyrionos/wallpapers/ >/dev/ttyS0 2>&1
+    grep -c keybind "$HOME/.config/labwc/rc.xml" >/dev/ttyS0 2>&1
+    WAIT=12 run THEMES veyrion-themes
+    for TH in glass-light midnight desert-gold emerald rose glass-dark; do
+      mkdir -p "$HOME/.config/veyrion"; printf %s "$TH" > "$HOME/.config/veyrion/theme"
+      case $TH in
+        glass-light) WP=aurora-4k.svg;; desert-gold) WP=desert-gold-4k.svg;;
+        emerald) WP=emerald-4k.svg;; rose) WP=rose-4k.svg;; *) WP=midnight-4k.svg;;
+      esac
+      printf %s "/usr/share/veyrionos/wallpapers/$WP" > "$HOME/.config/veyrion/wallpaper"
+      echo "VEYRION-TEST-THEME-$TH" >/dev/ttyS0; sleep 12
+    done
     echo VEYRION-TEST-ARABIC >/dev/ttyS0
     for pid in $(pgrep -f veyrion-shell.py); do kill $pid 2>/dev/null; done
     sleep 4

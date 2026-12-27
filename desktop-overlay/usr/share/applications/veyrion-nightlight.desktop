@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Night Light
+Exec=veyrion-nightlight
+Icon=settings
+Categories=Utility;

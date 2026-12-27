@@ -1,0 +1,9 @@
+#!/bin/sh
+# veyrion-shell-signal spotlight|launchpad|control
+PID=$(pgrep -f 'veyrion-shell.py shell' | head -1)
+[ -n "$PID" ] || exit 0
+case "$1" in
+  spotlight) kill -USR1 "$PID";;
+  launchpad) kill -USR2 "$PID";;
+  control) kill -WINCH "$PID";;
+esac

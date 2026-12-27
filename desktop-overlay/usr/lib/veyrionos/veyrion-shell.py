@@ -4,7 +4,7 @@
 Modes: shell | files | settings | editor | store | lock
 Our own implementation; no Apple assets.
 """
-import gi, os, sys, subprocess, time, glob, configparser, shutil, signal
+import gi, os, sys, subprocess, time, glob, configparser, shutil, signal, json
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gtk, Gio, GLib, Gdk, Pango
 try:
@@ -26,7 +26,7 @@ T = {
    recents='Recents', documents='Documents', downloads='Downloads', desktop='Desktop',
    home='Home', applications='Applications', save='Save', open='Open', install='Install',
    remove='Remove', search_apps='Search apps and files', password='Password', unlock='Unlock',
-   appearance='Appearance', sound='Sound', users='Users', language='Language', general='General', privacy='Privacy & Security', clear_glass='Clear Glass', tinted_glass='Tinted Glass', preview='Preview', personal='Personal', connectivity='Connectivity', system='System'),
+   appearance='Appearance', sound='Sound', users='Users', language='Language', general='General', privacy='Privacy & Security', clear_glass='Clear Glass', tinted_glass='Tinted Glass', preview='Preview', personal='Personal', connectivity='Connectivity', system='System', bluetooth='Bluetooth', about2='About This System', logout='Log Out', restart='Restart', shutdown='Shut Down', nightlight='Night Light', recent='Recent', favorites='Favorites', shortcuts='Keyboard Shortcuts', wallpapers='Wallpapers', assistant='Assistant', search_settings='Search settings'),
  'ar': dict(files='الملفات', terminal='الطرفية', settings='الإعدادات', editor='محرر النصوص',
    store='متجر Veyrion', launchpad='التطبيقات', installer='تثبيت VeyrionOS', search='البحث',
    welcome='أهلًا أحمد', control='مركز التحكم', lock='قفل', dark='الوضع الليلي',
@@ -34,7 +34,7 @@ T = {
    recents='الأخيرة', documents='المستندات', downloads='التنزيلات', desktop='سطح المكتب',
    home='الرئيسية', applications='التطبيقات', save='حفظ', open='فتح', install='تثبيت',
    remove='حذف', search_apps='ابحث في التطبيقات والملفات', password='كلمة السر', unlock='فتح القفل',
-   appearance='المظهر', sound='الصوت', users='المستخدمون', language='اللغة', general='عام', privacy='الخصوصية والأمان', clear_glass='زجاج واضح', tinted_glass='زجاج ملون', preview='معاينة', personal='شخصي', connectivity='الاتصال', system='النظام'),
+   appearance='المظهر', sound='الصوت', users='المستخدمون', language='اللغة', general='عام', privacy='الخصوصية والأمان', clear_glass='زجاج واضح', tinted_glass='زجاج ملون', preview='معاينة', personal='شخصي', connectivity='الاتصال', system='النظام', bluetooth='البلوتوث', about2='حول هذا النظام', logout='تسجيل الخروج', restart='إعادة التشغيل', shutdown='إيقاف التشغيل', nightlight='الإضاءة الليلية', recent='الحديثة', favorites='المفضلة', shortcuts='اختصارات لوحة المفاتيح', wallpapers='الخلفيات', assistant='المساعد', search_settings='ابحث في الإعدادات'),
 }
 def tr(k): return T.get(LANG, T['en']).get(k, k)
 
@@ -76,6 +76,7 @@ window { font-family: "DejaVu Sans", "Noto Sans Arabic", sans-serif; }
 .card { background: rgba(255,255,255,0.78); border-radius: 14px; padding: 14px;
   box-shadow: 0 10px 28px rgba(0,0,0,0.22); }
 window.dockwin, window.barwin { background: transparent; box-shadow: none; }
+.nightwarm { background: rgba(255,150,40,0.16); }
 window.appwin { border-radius: 16px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
 """
 
@@ -98,7 +99,7 @@ def load_css():
         extra += b'.glass,.dock,.panel { background: #23232e; }'
     if os.path.exists(HOME + '/.config/veyrion/high-contrast'):
         extra += b'window { color: #000; } .panel { background: #000; color: #fff; border: 2px solid #fff; }'
-    p.load_from_data(CSS + (TINTED_CSS if glass_mode() == 'tinted' else b'') + extra)
+    p.load_from_data(CSS + theme_css() + (TINTED_CSS if glass_mode() == 'tinted' else b'') + extra)
     disp = Gdk.Display.get_default()
     if disp is not None:
         Gtk.StyleContext.add_provider_for_display(
@@ -126,6 +127,91 @@ def spawn(cmd):
         subprocess.Popen(cmd, shell=isinstance(cmd, str),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+CFG = HOME + '/.config/veyrion'
+def cfg_read(name, default=''):
+    try: return open(f'{CFG}/{name}').read().strip()
+    except Exception: return default
+def cfg_write(name, value):
+    os.makedirs(CFG, exist_ok=True); open(f'{CFG}/{name}', 'w').write(str(value))
+def recent_apps():
+    try: return json.load(open(f'{CFG}/recent.json'))
+    except Exception: return []
+def record_recent(name, cmd):
+    items = [i for i in recent_apps() if i.get('cmd') != cmd]
+    items.insert(0, {'name': name, 'cmd': cmd})
+    os.makedirs(CFG, exist_ok=True)
+    json.dump(items[:8], open(f'{CFG}/recent.json', 'w'))
+def favorites():
+    try: return json.load(open(f'{CFG}/favorites.json'))
+    except Exception:
+        return [{'name': tr('files'), 'cmd': 'veyrion-files'},
+                {'name': tr('terminal'), 'cmd': 'foot'},
+                {'name': tr('settings'), 'cmd': 'veyrion-settings'}]
+def wallpaper_path():
+    wp = cfg_read('wallpaper')
+    if wp and os.path.isfile(wp): return wp
+    if wp and os.path.isfile(f'{SHARE}/wallpapers/{wp}'):
+        return f'{SHARE}/wallpapers/{wp}'
+    return f'{SHARE}/wallpaper.svg'
+def night_active():
+    if cfg_read('night-light') == 'on': return True
+    if cfg_read('night-light') != 'schedule': return False
+    h = time.localtime().tm_hour
+    return h >= 19 or h < 7
+MENUS = {
+ 'files': {'File': [('New Folder', 'mkdir -p ~/Documents/new-folder'), ('Open Documents', 'veyrion-files ~/Documents'), ('Open Downloads', 'veyrion-files ~/Downloads')],
+           'Edit': [('Clipboard History', 'veyrion-clipboard')], 'View': [('Search Files', 'veyrion-search')],
+           'Window': [('Mission Control', 'veyrion-mission')], 'Help': [('About', 'veyrion-settings')]},
+ 'editor': {'File': [('New Document', 'veyrion-editor'), ('Open Documents', 'veyrion-files ~/Documents')],
+            'Edit': [('Clipboard History', 'veyrion-clipboard'), ('Voice Typing', 'veyrion-voice')],
+            'View': [('Screenshot', 'veyrion-screenshot')], 'Window': [('Mission Control', 'veyrion-mission')],
+            'Help': [('Keyboard Shortcuts', 'veyrion-shortcuts')]},
+ 'terminal': {'File': [('New Terminal', 'foot')], 'Edit': [('Clipboard History', 'veyrion-clipboard')],
+              'View': [('Task Manager', 'veyrion-taskmanager')], 'Window': [('Mission Control', 'veyrion-mission')],
+              'Help': [('Keyboard Shortcuts', 'veyrion-shortcuts')]},
+ 'store': {'File': [('Check Updates', 'veyrion-updates-v05')], 'Edit': [('Permissions', 'veyrion-permissions-v05')],
+           'View': [('Sources', 'foot -e sh -c "vpkg sources; read x"')], 'Window': [('Mission Control', 'veyrion-mission')],
+           'Help': [('About', 'veyrion-settings')]},
+ 'settings': {'File': [('Wallpapers', 'veyrion-wallpapers'), ('Keyboard Shortcuts', 'veyrion-shortcuts')],
+              'Edit': [('Permissions', 'veyrion-permissions-v05')], 'View': [('Night Light', 'veyrion-nightlight')],
+              'Window': [('Mission Control', 'veyrion-mission')], 'Help': [('About', 'veyrion-settings')]},
+}
+DEFAULT_MENU = {'File': [('Open Files', 'veyrion-files'), ('Settings', 'veyrion-settings')],
+ 'Edit': [('Clipboard History', 'veyrion-clipboard')], 'View': [('Wallpapers', 'veyrion-wallpapers'), ('Night Light', 'veyrion-nightlight')],
+ 'Window': [('Mission Control', 'veyrion-mission'), ('Task Manager', 'veyrion-taskmanager')],
+ 'Help': [('Keyboard Shortcuts', 'veyrion-shortcuts'), ('About', 'veyrion-settings')]}
+
+THEMES = {
+ 'glass-light': dict(bar='rgba(255,255,255,0.34)', dock='rgba(255,255,255,0.42)',
+   panel='rgba(248,248,252,0.94)', text='#1c1c22', accent='#2563eb',
+   wallpaper='aurora-4k.svg'),
+ 'glass-dark': dict(bar='rgba(20,22,38,0.34)', dock='rgba(255,255,255,0.20)',
+   panel='rgba(34,34,42,0.94)', text='#ffffff', accent='#60a5fa',
+   wallpaper='midnight-4k.svg'),
+ 'midnight': dict(bar='rgba(8,12,34,0.62)', dock='rgba(30,58,138,0.42)',
+   panel='rgba(15,23,52,0.96)', text='#e0e7ff', accent='#818cf8',
+   wallpaper='midnight-4k.svg'),
+ 'desert-gold': dict(bar='rgba(69,26,3,0.45)', dock='rgba(245,158,11,0.34)',
+   panel='rgba(62,36,8,0.95)', text='#fef3c7', accent='#f59e0b',
+   wallpaper='desert-gold-4k.svg'),
+ 'emerald': dict(bar='rgba(2,44,34,0.50)', dock='rgba(5,150,105,0.34)',
+   panel='rgba(4,52,40,0.95)', text='#d1fae5', accent='#34d399',
+   wallpaper='emerald-4k.svg'),
+ 'rose': dict(bar='rgba(80,7,36,0.45)', dock='rgba(244,114,182,0.34)',
+   panel='rgba(74,14,42,0.95)', text='#ffe4e6', accent='#fb7185',
+   wallpaper='rose-4k.svg'),
+}
+def current_theme():
+    return THEMES.get(cfg_read('theme', 'glass-dark'), THEMES['glass-dark'])
+def theme_css():
+    t = current_theme()
+    return (f".glass {{ background: {t['bar']}; color: {t['text']}; }}"
+            f".menubar button {{ color: {t['text']}; }}"
+            f".dock {{ background: {t['dock']}; }}"
+            f".panel {{ background: {t['panel']}; color: {t['text']}; }}"
+            f".panel button:hover {{ background: {t['accent']}; color: #ffffff; }}"
+            f".sidebar button:hover {{ background: {t['accent']}; }}").encode()
+
 def desktop_apps():
     out = []
     for d in ('/usr/share/applications', f'{HOME}/.local/share/applications'):
@@ -145,10 +231,11 @@ class Shell(Gtk.Application):
         super().__init__(application_id='os.veyrion.shell.' + LANG)
         self.running = set(); self.active = 'VeyrionOS'
         self.spot = None; self.pad = None; self.ctrl = None
+        self.menu_win = None; self.active_key = 'desktop'; self.night_win = None
     def do_activate(self):
         load_css()
         if RTL: Gtk.Widget.set_default_direction(Gtk.TextDirection.RTL)
-        self.wallpaper(); self.menubar(); self.dock()
+        self.wallpaper(); self.menubar(); self.dock(); self.hot_corners(); self.apply_night()
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR1,
                              lambda: (self.toggle_spotlight(), True)[1])
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGUSR2,
@@ -164,8 +251,8 @@ class Shell(Gtk.Application):
                       LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
                 LayerShell.set_anchor(w, e, True)
             LayerShell.set_exclusive_zone(w, -1)
-        pic = Gtk.Picture.new_for_filename(f'{SHARE}/wallpaper.svg')
-        pic.set_content_fit(Gtk.ContentFit.COVER); w.set_child(pic); w.present()
+        pic = Gtk.Picture.new_for_filename(wallpaper_path())
+        pic.set_content_fit(Gtk.ContentFit.COVER); w.set_child(pic); w.present(); self.wall_pic = pic; self._wp = wallpaper_path(); self._theme = cfg_read('theme', 'glass-dark')
     def menubar(self):
         w = Gtk.ApplicationWindow(application=self)
         if HAVE_LAYER: layer(w, LayerShell.Edge.TOP, exclusive=30)
@@ -173,12 +260,23 @@ class Shell(Gtk.Application):
         bar.add_css_class('glass'); bar.add_css_class('menubar')
         logo = Gtk.Button(); _lb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         _lb.append(icon('veyrion', 20)); _lb.append(Gtk.Label(label='VeyrionOS')); logo.set_child(_lb)
-        logo.connect('clicked', lambda *_: self.toggle_control())
+        logo.connect('clicked', lambda *_: self.toggle_vmenu())
         bar.append(logo)
         self.active_lbl = Gtk.Button(label=self.active); bar.append(self.active_lbl)
+        self.menu_btns = {}
         for m in ('File', 'Edit', 'View', 'Window', 'Help'):
-            bar.append(Gtk.Button(label=m))
+            b = Gtk.Button(label=m)
+            b.connect('clicked', lambda _b, m=m: self.toggle_app_menu(m))
+            bar.append(b); self.menu_btns[m] = b
         sp = Gtk.Box(); sp.set_hexpand(True); bar.append(sp)
+        self.bt_btn = Gtk.Button(); self.bt_btn.set_child(icon('bluetooth', 18))
+        self.bt_btn.set_tooltip_text(tr('bluetooth'))
+        self.bt_btn.connect('clicked', lambda *_: spawn('veyrion-settings'))
+        bar.append(self.bt_btn)
+        self.snd_btn = Gtk.Button(); self.snd_btn.set_child(icon('sound', 18))
+        self.snd_btn.set_tooltip_text(tr('sound'))
+        self.snd_btn.connect('clicked', lambda *_: self.toggle_control())
+        bar.append(self.snd_btn)
         self.net_lbl = Gtk.Button(label='Wi-Fi'); bar.append(self.net_lbl)
         self.bat_lbl = Gtk.Button(label='100%'); bar.append(self.bat_lbl)
         cc = Gtk.Button(label='◉'); cc.connect('clicked', lambda *_: self.toggle_control())
@@ -188,6 +286,71 @@ class Shell(Gtk.Application):
         self.clock = Gtk.Button(label=''); self.clock.connect('clicked', lambda *_: spawn('veyrion-notifications')); bar.append(self.clock)
         w.add_css_class('barwin'); w.set_child(bar); w.present(); self.bar_win = w
         self.tick(); GLib.timeout_add_seconds(5, self.tick)
+    def dropdown(self, items):
+        if self.menu_win and self.menu_win.is_visible():
+            self.menu_win.hide(); return
+        if not self.menu_win:
+            self.menu_win = self.panel_window(300)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        box.add_css_class('panel')
+        for label, cmd in items:
+            b = Gtk.Button(label=label); b.set_halign(Gtk.Align.START)
+            b.connect('clicked', lambda _b, c=cmd: (self.menu_win.hide(), spawn(c)))
+            box.append(b)
+        self.menu_win.set_child(box); self.menu_win.present()
+    def toggle_vmenu(self):
+        self.dropdown([
+            (tr('about2'), 'veyrion-settings'),
+            (tr('settings'), 'veyrion-settings'),
+            (tr('wallpapers'), 'veyrion-wallpapers'),
+            (tr('shortcuts'), 'veyrion-shortcuts'),
+            (tr('assistant'), 'veyrion-assistant'),
+            (tr('lock'), 'veyrion-lock'),
+            (tr('logout'), 'pkill -f labwc'),
+            (tr('restart'), 'doas reboot'),
+            (tr('shutdown'), 'doas poweroff'),
+        ])
+    def toggle_app_menu(self, menu):
+        items = MENUS.get(self.active_key, DEFAULT_MENU).get(menu, [])
+        self.dropdown(items or [(menu, 'veyrion-settings')])
+    def hot_corners(self):
+        if cfg_read('hot-corners', 'on') == 'off' or not HAVE_LAYER: return
+        specs = [(LayerShell.Edge.TOP, LayerShell.Edge.LEFT, self.toggle_spotlight),
+                 (LayerShell.Edge.BOTTOM, LayerShell.Edge.LEFT, self.toggle_launchpad),
+                 (LayerShell.Edge.BOTTOM, LayerShell.Edge.RIGHT, self.toggle_control)]
+        self.corner_wins = []
+        for v, h, fn in specs:
+            w = Gtk.ApplicationWindow(application=self)
+            LayerShell.init_for_window(w)
+            LayerShell.set_layer(w, LayerShell.Layer.OVERLAY)
+            LayerShell.set_anchor(w, v, True); LayerShell.set_anchor(w, h, True)
+            LayerShell.set_exclusive_zone(w, -1)
+            b = Gtk.Button(); b.set_size_request(6, 6); b.set_opacity(0.01)
+            ctl = Gtk.EventControllerMotion()
+            ctl.connect('enter', lambda c, x, y, f=fn: f())
+            b.add_controller(ctl); w.set_child(b); w.present()
+            self.corner_wins.append(w)
+    def apply_night(self):
+        if not HAVE_LAYER: return
+        if night_active() and not self.night_win:
+            w = Gtk.ApplicationWindow(application=self)
+            LayerShell.init_for_window(w)
+            LayerShell.set_layer(w, LayerShell.Layer.OVERLAY)
+            for e in (LayerShell.Edge.TOP, LayerShell.Edge.BOTTOM,
+                      LayerShell.Edge.LEFT, LayerShell.Edge.RIGHT):
+                LayerShell.set_anchor(w, e, True)
+            LayerShell.set_exclusive_zone(w, -1)
+            lbl = Gtk.Label(label=''); lbl.add_css_class('nightwarm')
+            w.set_child(lbl)
+            try:
+                import cairo
+                surf = w.get_surface()
+                if surf: surf.set_input_region(cairo.Region())
+            except Exception:
+                pass
+            w.present(); self.night_win = w
+        elif not night_active() and self.night_win:
+            self.night_win.hide(); self.night_win = None
     def tick(self):
         self.clock.set_label(time.strftime('%a %d %b  %H:%M'))
         try:
@@ -201,6 +364,38 @@ class Shell(Gtk.Application):
             self.net_lbl.set_label('Online' if r.stdout.strip() else 'Offline')
         except Exception:
             pass
+        try:
+            r = subprocess.run(['bluetoothctl', 'show'], capture_output=True,
+                               text=True, timeout=3)
+            on = 'Powered: yes' in r.stdout
+            self.bt_btn.set_opacity(1.0 if on else 0.45)
+            self.bt_btn.set_tooltip_text(tr('bluetooth') + (': on' if on else ': off'))
+        except Exception:
+            self.bt_btn.set_opacity(0.45)
+        try:
+            r = subprocess.run(['wpctl', 'get-volume', '@DEFAULT_AUDIO_SINK@'],
+                               capture_output=True, text=True, timeout=3)
+            muted = 'MUTED' in r.stdout
+            vol = r.stdout.split(':')[-1].strip()
+            self.snd_btn.set_opacity(0.45 if muted else 1.0)
+            self.snd_btn.set_tooltip_text(tr('sound') + ': ' + vol)
+        except Exception:
+            pass
+        self.apply_night()
+        wp = wallpaper_path()
+        if getattr(self, '_wp', None) != wp and hasattr(self, 'wall_pic'):
+            self._wp = wp; self.wall_pic.set_filename(wp)
+        th = cfg_read('theme', 'glass-dark')
+        if getattr(self, '_theme', None) != th:
+            self._theme = th; load_css()
+            twp = f"{SHARE}/wallpapers/{current_theme()['wallpaper']}"
+            if os.path.isfile(twp) and hasattr(self, 'wall_pic'):
+                self._wp = twp; self.wall_pic.set_filename(twp)
+        if cfg_read('dark-schedule') == 'on':
+            h = time.localtime().tm_hour
+            want = h >= 19 or h < 7
+            if getattr(self, '_dark_sched', None) != want:
+                self._dark_sched = want; set_dark(want)
         return True
     def dock(self):
         w = Gtk.ApplicationWindow(application=self)
@@ -246,7 +441,8 @@ class Shell(Gtk.Application):
             img.set_pixel_size(sizes[state[0]]); state[0] += 1; return True
         GLib.timeout_add(90, step)
     def launch(self, _b, key, cmd):
-        self.active = tr(key); self.active_lbl.set_label(self.active)
+        self.active = tr(key); self.active_key = key; self.active_lbl.set_label(self.active)
+        if cmd: record_recent(tr(key), cmd)
         if key == 'launchpad':
             self.toggle_launchpad(); return
         self.running.add(key); self.dock_btns[key][1].set_opacity(1)
@@ -297,6 +493,15 @@ class Shell(Gtk.Application):
                 orientation=Gtk.Orientation.VERTICAL, spacing=12)
             box.add_css_class('panel')
             t = Gtk.Label(label=tr('launchpad')); t.add_css_class('title-2'); box.append(t)
+            for sect, items in [(tr('favorites'), favorites()), (tr('recent'), recent_apps())]:
+                if not items: continue
+                box.append(Gtk.Label(label=sect))
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                for it in items[:6]:
+                    b = Gtk.Button(label=it.get('name', 'app'))
+                    b.connect('clicked', lambda _b, c=it.get('cmd', ''): (self.pad.hide(), spawn(c)))
+                    row.append(b)
+                box.append(row)
             grid = Gtk.FlowBox(); grid.set_max_children_per_line(6)
             grid.set_selection_mode(Gtk.SelectionMode.NONE)
             for key, ic, cmd in APPS:
@@ -360,6 +565,15 @@ class Shell(Gtk.Application):
             mission = Gtk.Button(label='Mission Control')
             mission.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-mission')))
             box.append(mission)
+            nl = Gtk.Button(label=tr('nightlight'))
+            nl.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-nightlight')))
+            box.append(nl)
+            wp = Gtk.Button(label=tr('wallpapers'))
+            wp.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-wallpapers')))
+            box.append(wp)
+            ast = Gtk.Button(label=tr('assistant'))
+            ast.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-assistant')))
+            box.append(ast)
             lk = Gtk.Button(label=tr('lock'))
             lk.connect('clicked', lambda *_: (self.ctrl.hide(), spawn('veyrion-lock')))
             box.append(lk)
@@ -460,11 +674,18 @@ class Settings(AppWin):
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         side.add_css_class('sidebar'); side.set_size_request(210, -1)
         self.stack = Gtk.Stack(); self.stack.set_hexpand(True)
+        self.side_btns = []
+        se = Gtk.SearchEntry(); se.set_placeholder_text(tr('search_settings'))
+        se.connect('search-changed', self.filter_settings); side.append(se)
         pages = {}
         # Appearance
         pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         pg.set_margin_top(20); pg.set_margin_start(20)
         pg.append(Gtk.Label(label=tr('appearance')))
+        thb = Gtk.Button(label='Themes / الثيمات'); thb.connect('clicked', lambda *_: spawn('veyrion-themes')); pg.append(thb)
+        wpb = Gtk.Button(label=tr('wallpapers')); wpb.connect('clicked', lambda *_: spawn('veyrion-wallpapers')); pg.append(wpb)
+        scb = Gtk.Button(label=tr('shortcuts')); scb.connect('clicked', lambda *_: spawn('veyrion-shortcuts')); pg.append(scb)
+        nlb = Gtk.Button(label=tr('nightlight')); nlb.connect('clicked', lambda *_: spawn('veyrion-nightlight')); pg.append(nlb)
         d = Gtk.Button(label=tr('dark')); d.connect('clicked', lambda *_: set_dark(True)); pg.append(d)
         l = Gtk.Button(label=tr('light')); l.connect('clicked', lambda *_: set_dark(False)); pg.append(l)
         cg = Gtk.Button(label=tr('clear_glass')); cg.connect('clicked', lambda *_: set_glass('clear')); pg.append(cg)
@@ -543,7 +764,7 @@ class Settings(AppWin):
         # About
         pg = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         pg.set_margin_top(20); pg.set_margin_start(20)
-        pg.append(icon('veyrion', 96)); pg.append(Gtk.Label(label='VeyrionOS 0.4'))
+        pg.append(icon('veyrion', 96)); pg.append(Gtk.Label(label='VeyrionOS 0.5.1'))
         try: rel = open('/etc/os-release').read()
         except Exception: rel = ''
         pg.append(Gtk.Label(label=rel)); pages[tr('about')] = pg
@@ -557,9 +778,13 @@ class Settings(AppWin):
                 self.stack.add_named(pages[name], name)
                 b = Gtk.Button(label=name); b.set_halign(Gtk.Align.START)
                 b.connect('clicked', lambda _b, n=name: self.stack.set_visible_child_name(n))
-                side.append(b)
+                side.append(b); self.side_btns.append((name, b))
         root.append(side); root.append(self.stack); w.set_child(root)
 
+    def filter_settings(self, entry):
+        q = entry.get_text().lower()
+        for name, b in self.side_btns:
+            b.set_visible(not q or q in name.lower())
     def wifi_scan(self):
         try:
             subprocess.run(['iwctl', 'station', 'wlan0', 'scan'],
@@ -689,6 +914,17 @@ class Lock(Gtk.Application):
         box.append(self.pw)
         b = Gtk.Button(label=tr('unlock')); b.connect('clicked', lambda *_: self.try_unlock(w))
         box.append(b); self.msg = Gtk.Label(label=''); box.append(self.msg)
+        try:
+            r = subprocess.run(['makoctl', 'history'], capture_output=True,
+                               text=True, timeout=4)
+            hist = [ln for ln in r.stdout.splitlines() if ln.strip()][:4]
+            if hist:
+                box.append(Gtk.Label(label='Notifications / الإشعارات'))
+                for ln in hist:
+                    lbl = Gtk.Label(label=ln[:90]); lbl.set_wrap(True)
+                    box.append(lbl)
+        except Exception:
+            pass
         w.set_child(box); w.present(); self.pw.grab_focus()
     def try_unlock(self, w):
         import pty, select
