@@ -1,0 +1,49 @@
+name: Merge ISO parts
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: v0.5.1
+      version:
+        description: Version number
+        required: true
+        default: 0.5.1
+      sha256:
+        description: Expected SHA256 of merged ISO
+        required: true
+        default: 705d0b00480fda6e08410d4566b181bc646d31069d670f63a8a5917517c22065
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ inputs.tag }}
+      VERSION: ${{ inputs.version }}
+      EXPECTED_SHA: ${{ inputs.sha256 }}
+    steps:
+      - name: Download ISO parts
+        run: |
+          mkdir parts
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "veyrionos-${VERSION}-x86_64.iso.part*" --dir parts
+          ls -lh parts
+      - name: Merge and verify checksum
+        run: |
+          cat parts/veyrionos-${VERSION}-x86_64.iso.part* > veyrionos-${VERSION}-x86_64.iso
+          ls -lh veyrionos-${VERSION}-x86_64.iso
+          echo "${EXPECTED_SHA}  veyrionos-${VERSION}-x86_64.iso" | sha256sum -c -
+      - name: Upload single ISO
+        run: gh release upload "$TAG" "veyrionos-${VERSION}-x86_64.iso" --repo "$GITHUB_REPOSITORY" --clobber
+      - name: Delete part assets
+        run: |
+          for f in parts/*; do
+            name=$(basename "$f")
+            gh release delete-asset "$TAG" "$name" --repo "$GITHUB_REPOSITORY" --yes
+          done
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name'
